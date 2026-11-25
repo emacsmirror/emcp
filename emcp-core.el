@@ -980,6 +980,20 @@ Return nil if the arguments are not an object."
     (cond ((null args) (make-hash-table :test #'equal))
           ((hash-table-p args) args))))
 
+(defun emcp--prompt-arguments-error (prompt args)
+  "Return an error message if ARGS are invalid for PROMPT, otherwise nil.
+
+Prompt arguments are strings, and all required arguments must be present."
+  (or (cl-loop for key being the hash-keys of args using (hash-values value)
+               unless (stringp value)
+               return (format "Argument %s must be a string" key))
+      (cl-loop for arg across (alist-get 'arguments
+                                         (plist-get (get prompt 'emcp-prompt) :metadata))
+               for name = (alist-get 'name arg)
+               when (and (eq (alist-get 'required arg) t)
+                         (not (gethash name args)))
+               return (format "Missing required argument: %s" name))))
+
 (defun emcp--server-request--prompts-get (server context request send-response)
   "Execute a prompt on SERVER with request CONTEXT.
 
@@ -987,7 +1001,8 @@ SEND-RESPONSE is called with the response to REQUEST."
   (let* ((params (gethash "params" request))
          (name (and (hash-table-p params) (gethash "name" params)))
          (prompt (gethash name (emcp--server-prompts server)))
-         (args (emcp--request-arguments params)))
+         (args (emcp--request-arguments params))
+         (invalid (and prompt args (emcp--prompt-arguments-error prompt args))))
     (cl-flet ((send-result (result)
                 (funcall send-response (emcp--mcp-result request result)))
               (send-error (code message &optional data)
@@ -998,6 +1013,8 @@ SEND-RESPONSE is called with the response to REQUEST."
        ;; The schema requires an object, so anything else is malformed
        ((not args)
         (send-error emcp--jsonrpc-invalid-params "Arguments must be an object"))
+       (invalid
+        (send-error emcp--jsonrpc-invalid-params invalid))
        (t
         (funcall prompt server context #'send-result #'send-error args))))))
 

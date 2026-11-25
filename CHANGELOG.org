@@ -33,6 +33,7 @@ The major change in this version is that *EMCP now speaks version 2026-07-28* of
 ** Fixed
 - Calling an unknown tool or prompt returns error code =-32602= instead of an internal error.
 - Listing prompts no longer fails when a prompt has a =:title=.
+- =prompts/get= returns error code =-32602= when a required argument is missing or an argument is not a string, instead of running the prompt.
 - List requests with a =cursor= return error code =-32602= instead of the full list, because EMCP never hands out cursors.
 - =resources/read= without a string =uri= returns error code =-32602= instead of an internal error.
 - Errors in resource bodies answer =resources/read= with a generic =Internal server error= message like tools and prompts, instead of sending the Lisp error message to the client. The log still shows the full error.

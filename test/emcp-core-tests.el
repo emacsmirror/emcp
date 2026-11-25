@@ -162,6 +162,30 @@
                        '((messages . [((role . "user")
                                        (content . ((type . "text") (text . "German"))))]))))))))
 
+(ert-deftest emcp-tests-prompt-invalid-arguments ()
+  ;; Missing required arguments are invalid params and prompt arguments are
+  ;; strings, see the prompts error handling and GetPromptRequestParams in the spec
+  (let ((sym (make-symbol "validated-prompt")))
+    (eval
+     `(emcp-defprompt ,sym ((name) (lang :default "German"))
+        "A prompt with a required argument."
+        `((messages . [((role . "user")
+                        (content . ((type . "text") (text . ,name))))])))
+     t)
+    (emcp-test-with-server server (emcp--server-build :prompts (list sym))
+      (let ((client (emcp-test-make-client :server server)))
+        (pcase-dolist (`(,arguments ,message)
+                       '((((lang . "Spanish")) "Missing required argument: name")
+                         (((name . 1)) "Argument name must be a string")
+                         (((name . "Emacs") (lang . t)) "Argument lang must be a string")))
+          (ert-info ((format "%S" arguments))
+            (let ((error (alist-get 'error (emcp-test-client-request
+                                            client "prompts/get"
+                                            `((name . ,(symbol-name sym))
+                                              (arguments . ,arguments))))))
+              (should (= (alist-get 'code error) emcp--jsonrpc-invalid-params))
+              (should (equal (alist-get 'message error) message)))))))))
+
 ;;; Tools
 
 (ert-deftest emcp-tests-sync-tool ()
