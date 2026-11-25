@@ -26,6 +26,7 @@
 (require 'emcp-core)
 (require 'emcp-test-helpers)
 (require 'ert)
+(require 'lisp-mnt)
 
 ;;; Helpers
 
@@ -684,7 +685,8 @@ META-ARGS override or omit _meta fields, see `emcp-test-make-request-meta'."
 
 (ert-deftest emcp-tests-results-complete-with-server-info ()
   (emcp-test-with-server server (apply #'emcp--server-build emcp-test-primitives)
-    (let ((client (emcp-test-make-client :server server)))
+    (let ((client (emcp-test-make-client :server server))
+          (version (lm-package-version (locate-library "emcp.el"))))
       (pcase-dolist (`(,method ,params) emcp-tests--all-requests)
         (ert-info (method)
           (let* ((response (emcp-test-client-request client method params))
@@ -692,7 +694,7 @@ META-ARGS override or omit _meta fields, see `emcp-test-make-request-meta'."
                  (info (alist-get 'io.modelcontextprotocol/serverInfo (alist-get '_meta result))))
             (should (equal (alist-get 'resultType result) "complete"))
             (should (equal (alist-get 'name info) "EMCP"))
-            (should (stringp (alist-get 'version info)))))))))
+            (should (equal (alist-get 'version info) version))))))))
 
 (ert-deftest emcp-tests-result-meta-merged ()
   ;; A body's own _meta entries are kept next to the server info.

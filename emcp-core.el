@@ -265,9 +265,10 @@ arbitrary data related to the error."
 See https://modelcontextprotocol.io/specification/2026-07-28/server/utilities/logging")
 
 (defconst emcp--mcp-server-info
-  '((name . "EMCP")
+  `((name . "EMCP")
     (title . "EMCP - An MCP server for Emacs")
-    (version . "0.1.0")
+    ;; Read from the Package-Version header of emcp.el at compile time
+    (version . ,(or (package-get-version) "unknown"))
     (description . "Lets your agent talk to Emacs")
     (websiteUrl . "https://codeberg.org/martenlienen/emcp"))
   "The server info that identifies EMCP in the _meta of every result.
