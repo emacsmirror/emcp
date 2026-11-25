@@ -1247,6 +1247,15 @@ https://modelcontextprotocol.io/specification/2026-07-28/server/prompts"
                 `(let ,arg-bindings
                    (funcall ,send-result-var (progn ,@body))))))))))
 
+(defun emcp--resource-ttl-ms (ttl-ms)
+  "Return TTL-MS if it is a valid cache lifetime for a resource.
+
+Signal an error if it is not a non-negative integer, because the spec
+requires ttlMs >= 0."
+  (unless (natnump ttl-ms)
+    (error "The :ttl-ms of a resource must be a non-negative integer, not %S" ttl-ms))
+  ttl-ms)
+
 (defmacro emcp-defresource (name uri-or-template docstring &rest body)
   "Define NAME as an MCP resource or resource template.
 
@@ -1262,8 +1271,9 @@ The following keyword options may appear before BODY:
  :title MCP resource title.
  :description MCP resource description (default DOCSTRING).
  :mime-type MIME type of the resource content.
- :ttl-ms How many milliseconds clients may cache a read result
-         (default 0).  Results are always cached privately.
+ :ttl-ms How many milliseconds clients may cache a read result, a
+         non-negative integer (default 0).  Results are always cached
+         privately.
  :async When non-nil, BODY sends its result or error via the locally
         bound functions `send-result' and `send-error'.  When nil, BODY
         returns a resource result directly.
@@ -1335,7 +1345,7 @@ an internal error."
                           :metadata ',metadata
                           :match (emcp-uri--compile-template
                                   ,uri-or-template)
-                          :ttl-ms ,ttl-ms))
+                          :ttl-ms (emcp--resource-ttl-ms ,ttl-ms)))
                (defun ,name (server context ,send-result-var ,send-error-var uri ,params-var)
                  ,docstring
                  (ignore server context uri)
@@ -1351,7 +1361,8 @@ an internal error."
           ;; Static resource
           `(progn
              (put ',name 'emcp-resource
-                  (list :name ,uri-or-template :metadata ',metadata :ttl-ms ,ttl-ms))
+                  (list :name ,uri-or-template :metadata ',metadata
+                        :ttl-ms (emcp--resource-ttl-ms ,ttl-ms)))
              (defun ,name (server context ,send-result-var ,send-error-var uri)
                ,docstring
                (ignore server context uri)

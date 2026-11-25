@@ -494,7 +494,7 @@ If the client cancels an asynchronous request by closing the connection, ~send-r
 #+end_src
 
 # begin:prompts
-*** =/screenshot= [[./emcp-screenshot.el::164][~emcp-prompt-screenshot~]]
+*** =/screenshot= [[./emcp-screenshot.el::165][~emcp-prompt-screenshot~]]
 :PROPERTIES:
 :CUSTOM_ID: prompt-screenshot
 :END:
@@ -623,7 +623,7 @@ Parameters:
 - =pattern= (string) :: Regular expression to search for
 - =kind= (string, optional) :: Restrict results to a kind of symbol ("any", "function", "command", "macro", "variable", "custom", "face", "feature" or "widget")
 
-*** =describe= [[./emcp-tools.el::314][~emcp-tools-describe~]]
+*** =describe= [[./emcp-tools.el::317][~emcp-tools-describe~]]
 :PROPERTIES:
 :CUSTOM_ID: tool-describe
 :END:
@@ -648,7 +648,7 @@ an accept or reject mode for the whole server.
 Parameters:
 - =code= (string) :: Multiple top-level forms are wrapped in an implicit `progn'.
 
-*** =find-definition= [[./emcp-tools.el::153][~emcp-tools-find-definition~]]
+*** =find-definition= [[./emcp-tools.el::154][~emcp-tools-find-definition~]]
 :PROPERTIES:
 :CUSTOM_ID: tool-find-definition
 :END:
@@ -659,7 +659,7 @@ Parameters:
 - =symbol= (string) :: Name of the symbol to look up.
 - =kind= (string, optional) :: Restrict to a kind of definition ("any", "function", "command", "macro", "variable", "custom", "face", "feature" or "widget").
 
-*** =find-references= [[./emcp-tools.el::268][~emcp-tools-find-references~]]
+*** =find-references= [[./emcp-tools.el::270][~emcp-tools-find-references~]]
 :PROPERTIES:
 :CUSTOM_ID: tool-find-references
 :END:
@@ -670,7 +670,7 @@ Parameters:
 - =symbol= (string) :: Name of the symbol to look up.
 - =kind= (string, optional) :: Restrict to a kind of reference ("any", "function", "command", "macro", "variable", "custom", "face", "feature" or "widget").
 
-*** =get-variable= [[./emcp-tools.el::402][~emcp-tools-get-variable~]]
+*** =get-variable= [[./emcp-tools.el::407][~emcp-tools-get-variable~]]
 :PROPERTIES:
 :CUSTOM_ID: tool-get-variable
 :END:
@@ -684,7 +684,7 @@ variables.
 Parameters:
 - =name= (string) :: Symbol
 
-*** =info-search= [[./emcp-tools.el::371][~emcp-tools-info-search~]]
+*** =info-search= [[./emcp-tools.el::375][~emcp-tools-info-search~]]
 :PROPERTIES:
 :CUSTOM_ID: tool-info-search
 :END:
@@ -718,7 +718,7 @@ one.
 Parameters:
 - =keys= (string) :: Key sequence in `kbd' notation, e.g. =C-x C-f=, =M-x list-buffers RET=, or =h e l l o= for literal characters.
 
-*** =set-variable= [[./emcp-tools.el::418][~emcp-tools-set-variable~]]
+*** =set-variable= [[./emcp-tools.el::424][~emcp-tools-set-variable~]]
 :PROPERTIES:
 :CUSTOM_ID: tool-set-variable
 :END:
@@ -1013,7 +1013,7 @@ Default: ~"*EMCP servers*"~
 
 Default: ~ask~
 
-** [[./emcp-tools.el::258][~emcp-tools-find-references-max-lines~]]
+** [[./emcp-tools.el::260][~emcp-tools-find-references-max-lines~]]
 :PROPERTIES:
 :CUSTOM_ID: custom-emcp-tools-find-references-max-lines
 :END:

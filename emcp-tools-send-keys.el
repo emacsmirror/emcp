@@ -168,6 +168,7 @@ effect of a key sequence depends on the current buffer, mode, and
 minibuffer state, so a past decision is rarely a good guide for a future
 one."
   :name "send-keys"
+  :title "Send Keys"
   :description "Send a key sequence to Emacs as if the user typed it.
 
 Each call is gated by user confirmation and may block until the user

@@ -161,6 +161,7 @@ MANUAL is the current manual.  NAV is from
 (emcp-defresource emcp-resource-info-node "info://{manual}/{node}"
   "Read a node from an Emacs Info manual."
   :name "info-node"
+  :title "Info Node"
   :mime-type "text/plain"
   (let ((text (emcp-resources--info-read-node manual node)))
     `((contents . [((uri . ,uri)

@@ -24,6 +24,7 @@
 ;; parameters, or build a URI by substituting parameters back into a template.
 ;; Supported are simple expansion {var}, whose value is a single path segment, and
 ;; reserved expansion {+var}, whose value may contain reserved characters such as /.
+;; Templates with other expressions, e.g. {?query} or {x,y}, signal an error.
 
 ;;; Code:
 
@@ -34,6 +35,13 @@
   "Regex for a {var} or {+var} placeholder.
 
 Group 1 is the operator, group 2 the parameter name.")
+
+(defconst emcp-uri--expression-regex
+  "\\`\\(\\+?\\)\\([A-Za-z0-9_]+\\(?:\\.[A-Za-z0-9_]+\\)*\\)\\'"
+  "Regex for the supported contents of a {...} template expression.
+
+Group 1 is the operator, group 2 the parameter name.  Parameter names
+follow the varname rule of RFC 6570 without percent-encoded characters.")
 
 (defconst emcp-uri--reserved-chars
   ;; Unreserved characters plus gen-delims and sub-delims of RFC 3986
@@ -53,22 +61,38 @@ the operator."
 Return (REGEX . PARAMS) where REGEX is a string that matches URIs
 conforming to TEMPLATE and PARAMS is the ordered list of parameter
 symbols corresponding to capture groups in REGEX.  A {param} placeholder
-matches a single path segment, {+param} also matches across /."
+matches a single path segment, {+param} also matches across /.
+
+Signal an error if TEMPLATE contains other expressions such as {?query}
+or {x,y}, or unbalanced braces."
   (let (params
         (pos 0)
         (regex "\\`"))
-    (while (string-match emcp-uri--placeholder-regex template pos)
-      (setq regex (concat regex
-                          (regexp-quote (substring template pos (match-beginning 0)))
-                          ;; Lenient like {param}, i.e. accept any character
-                          ;; instead of only unreserved, reserved and %
-                          (if (equal (match-string 1 template) "+")
-                              "\\(.+\\)"
-                            "\\([^/]+\\)")))
-      (push (intern (match-string 2 template)) params)
-      (setq pos (match-end 0)))
-    (setq regex (concat regex (regexp-quote (substring template pos)) "\\'"))
-    (cons regex (nreverse params))))
+    (cl-flet ((literal (end)
+                (let ((literal (substring template pos end)))
+                  (when (string-match-p "[{}]" literal)
+                    (error "Unbalanced braces in URI template %S" template))
+                  (regexp-quote literal))))
+      (while (string-match "{\\([^}]*\\)}" template pos)
+        (let ((start (match-beginning 0))
+              (end (match-end 0))
+              (expression (match-string 1 template)))
+          (unless (string-match emcp-uri--expression-regex expression)
+            (error (concat "Unsupported expression {%s} in URI template %S, "
+                           "only {var} and {+var} are supported")
+                   expression template))
+          (setq regex (concat regex
+                              (literal start)
+                              ;; Lenient like {param}, i.e. accept any
+                              ;; character instead of only unreserved,
+                              ;; reserved and %
+                              (if (equal (match-string 1 expression) "+")
+                                  "\\(.+\\)"
+                                "\\([^/]+\\)")))
+          (push (intern (match-string 2 expression)) params)
+          (setq pos end)))
+      (setq regex (concat regex (literal nil) "\\'"))
+      (cons regex (nreverse params)))))
 
 (defun emcp-uri--match (uri compiled-template)
   "Match URI against COMPILED-TEMPLATE.

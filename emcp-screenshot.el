@@ -144,6 +144,7 @@ ID can't be matched."
 (emcp-deftool emcp-tools-screenshot ()
   "View screenshots of all visible Emacs frames."
   :name "screenshot"
+  :title "Take Screenshot"
   (if (emcp-screenshot-available-p)
       (let* ((frames (seq-filter #'frame-visible-p (frame-list)))
              (blocks (cl-loop for frame in frames
@@ -164,6 +165,7 @@ ID can't be matched."
 (emcp-defprompt emcp-prompt-screenshot ()
   "Share screenshots of all visible Emacs frames."
   :name "screenshot"
+  :title "Screenshot"
   (let* ((frames (seq-filter #'frame-visible-p (frame-list)))
          (available-p (emcp-screenshot-available-p))
          (captures (when available-p
