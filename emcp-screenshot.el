@@ -145,6 +145,7 @@ ID can't be matched."
   "View screenshots of all visible Emacs frames."
   :name "screenshot"
   :title "Take Screenshot"
+  :annotations (:read-only t :open-world nil)
   (if (emcp-screenshot-available-p)
       (let* ((frames (seq-filter #'frame-visible-p (frame-list)))
              (blocks (cl-loop for frame in frames

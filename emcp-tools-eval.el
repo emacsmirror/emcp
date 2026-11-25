@@ -214,6 +214,7 @@ tool call goes through a confirmation buffer.  The user can also enable
 an accept or reject mode for the whole server."
   :name "eval"
   :title "Evaluate Emacs Lisp"
+  :annotations (:destructive t :idempotent nil :open-world t)
   :description "Evaluate Emacs Lisp code in the running Emacs instance and return the
 value of the final form.
 

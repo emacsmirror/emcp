@@ -1041,6 +1041,29 @@ SEND-RESPONSE is called with the response to REQUEST."
 
 ;;; Primitive defining macros
 
+(defconst emcp--tool-annotation-hints
+  '((:read-only . readOnlyHint)
+    (:destructive . destructiveHint)
+    (:idempotent . idempotentHint)
+    (:open-world . openWorldHint))
+  "Keys of the :annotations of `emcp-deftool' and the hints they set.")
+
+(defun emcp--tool-annotations (plist)
+  "Convert the :annotations PLIST of `emcp-deftool' into tool annotations.
+
+Keyword keys map to the hints in `emcp--tool-annotation-hints'.  Other
+keys pass through as is, so that hints of future spec versions can be
+used right away.  nil becomes JSON false, other values stay as they are.
+Signal an error for unknown keywords and malformed plists."
+  (unless (and (proper-list-p plist) (cl-evenp (length plist)))
+    (error "Tool :annotations must be a plist, not %S" plist))
+  (cl-loop for (key value) on plist by #'cddr
+           collect (cons (cond
+                          ((not (keywordp key)) key)
+                          ((alist-get key emcp--tool-annotation-hints))
+                          (t (error "Unknown tool annotation %S" key)))
+                         (or value :false))))
+
 (defmacro emcp-deftool (name args docstring &rest body)
   "Define NAME as an MCP tool.
 
@@ -1059,6 +1082,19 @@ The following keyword options may appear before BODY:
  :async When non-nil, BODY sends its result or error via the locally
         bound functions `send-result' and `send-error'.  When nil, BODY
         returns a tool result directly.
+ :annotations A plist of hints that tell clients how the tool behaves,
+              e.g. (:read-only t :open-world nil).  Omitted hints keep
+              the defaults of the MCP spec: not read-only, destructive,
+              not idempotent and open world.  Keys that are not
+              keywords, e.g. newHint, pass through as is.  The keys are
+   :read-only Non-nil if the tool does not modify its environment.
+   :destructive Non-nil if the tool may overwrite or delete things, nil
+                if it only adds.  Only for tools that are not read-only.
+   :idempotent Non-nil if repeated calls with the same arguments have
+               no additional effect.  Only for tools that are not
+               read-only.
+   :open-world Non-nil if the tool may interact with things outside of
+               Emacs, e.g. the network.
 
 When the client calls the tool, execute BODY to produce a result.  In
 addition to the declared ARGS, the following symbols are bound:
@@ -1088,13 +1124,14 @@ spec, see this URL
 https://modelcontextprotocol.io/specification/2026-07-28/server/tools"
   (declare (indent 2) (debug (symbolp sexp stringp body)))
   ;; Parse keyword options before body
-  (let (mcp-name mcp-title mcp-description async-p)
+  (let (mcp-name mcp-title mcp-description async-p annotations)
     (while (keywordp (car body))
       (pcase (pop body)
         (:name (setq mcp-name (pop body)))
         (:title (setq mcp-title (pop body)))
         (:description (setq mcp-description (pop body)))
-        (:async (setq async-p (pop body)))))
+        (:async (setq async-p (pop body)))
+        (:annotations (setq annotations (emcp--tool-annotations (pop body))))))
     (unless mcp-name
       (setq mcp-name (symbol-name name)))
     (unless mcp-description
@@ -1125,7 +1162,9 @@ https://modelcontextprotocol.io/specification/2026-07-28/server/tools"
               (inputSchema . ((type . "object")
                               (properties . ,properties)
                               ,@(when (> (length required) 0)
-                                  `((required . ,required)))))))
+                                  `((required . ,required)))))
+              ,@(when annotations
+                  `((annotations . ,annotations)))))
            (args-var (gensym "args"))
            (arg-bindings
             (cl-loop for (sym _ plist) in arg-specs

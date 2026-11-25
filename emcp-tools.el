@@ -41,6 +41,7 @@
   "Search for Emacs symbols matching a regular expression."
   :name "apropos"
   :title "Apropos"
+  :annotations (:read-only t :open-world nil)
   :description "Search for symbols matching a regular expression, optionally restricted to a specific kind."
   (cl-labels ((symbol-kinds (sym)
                 (let (kinds)
@@ -158,6 +159,7 @@ found."
   "Find the source definition of an Emacs symbol."
   :name "find-definition"
   :title "Find Definition"
+  :annotations (:read-only t :open-world nil)
   :description "Find the definition of a symbol, returning its location and source code."
   (let ((types (pcase kind
                  ("any" '(defun defvar defface feature))
@@ -274,6 +276,7 @@ marker is appended."
   "Find references to an Emacs symbol in all loaded elisp files."
   :name "find-references"
   :title "Find References"
+  :annotations (:read-only t :open-world nil)
   (if-let* ((sym (intern-soft symbol)))
       (let* ((match-fn (emcp-tools--find-references-match-fn kind sym))
              (paths (elisp-refs--loaded-paths))
@@ -321,6 +324,7 @@ marker is appended."
   "Describe an Emacs symbol."
   :name "describe"
   :title "Describe Symbol"
+  :annotations (:read-only t :open-world nil)
   :description "Get the documentation for a symbol."
   (let ((types (pcase kind
                  ("any" '(function variable face feature))
@@ -379,6 +383,7 @@ Return a list of (MANUAL ENTRY NODE) triples."
   "Search Info manual indices for a regular expression."
   :name "info-search"
   :title "Search Info Manuals"
+  :annotations (:read-only t :open-world nil)
   (let ((matches (if manual
                      ;; Restrict to single manual file for faster search
                      (emcp-tools--info-search-manual pattern manual)
@@ -413,6 +418,7 @@ Always returns the global default value, even for buffer-local
 variables."
   :name "get-variable"
   :title "Get Variable"
+  :annotations (:read-only t :open-world nil)
   (if-let* ((sym (intern-soft name))
             ((default-boundp sym)))
       `((content . [((type . "text")
@@ -427,6 +433,7 @@ variables."
   "Set the global default value of an Emacs variable."
   :name "set-variable"
   :title "Set Variable"
+  :annotations (:destructive t :idempotent t :open-world nil)
   (cl-flet ((err-result (msg)
               `((content . [((type . "text") (text . ,msg))])
                 (isError . t))))

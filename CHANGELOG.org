@@ -14,6 +14,7 @@ The major change in this version is that *EMCP now speaks version 2026-07-28* of
 - The server manager shows request statistics for each server: uptime, open subscriptions, the number of requests and errors, collapsible breakdowns by method and by tool, prompt and resource name, and the clients seen with their request counts.
 - Log buffers use =emcp-log-mode=, a =special-mode= derivative, so =q= closes the log window without killing the buffer and =n= and =p= move between lines.
 - The built-in tools, prompts and resources have human-readable titles that clients can show instead of their names.
+- ~emcp-deftool~ takes an ~:annotations~ plist of hints such as ~(:read-only t :open-world nil)~, which become the tool annotations of the MCP spec. Clients can use these hints, for example, to skip confirmations for read-only tools.
 ** Changed
 - EMCP speaks MCP 2026-07-28 and requires a client that supports it. This comes with several changes that mirror differences in the spec versions, such as =MCP-Protocol-Version=, =Mcp-Method= and =Mcp-Name= headers, a different error code (=-32602= instead of =-32002=) for missing resources, a new =server/discover= method and optional caching hints for clients.
 - The accept/reject modes of the =eval= and =send-keys= tools apply to the whole server instead of a single session. Choosing "Always accept" or "Always reject" in a confirmation buffer now affects all clients connected to that server, and the server manager shows and cycles (=e=, =K=) the modes per server.

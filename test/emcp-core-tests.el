@@ -174,6 +174,8 @@
         :name "magic-add"
         :title "Add things"
         :description "Somebody is performing addition"
+        ;; A key that is not a keyword passes through as is
+        :annotations (:read-only t :open-world nil futureHint t)
         `((content . [((type . "text")
                        (text . ,(format "%s says %s" name (+ a b))))])))
      t)
@@ -191,7 +193,10 @@
                                                                      (a . ((type . "number")
                                                                            (description . "One of the numbers to add")))
                                                                      (b . ((type . "number")))))
-                                                      (required . ["a"]))))])))))
+                                                      (required . ["a"])))
+                                      (annotations . ((readOnlyHint . t)
+                                                      (openWorldHint . :false)
+                                                      (futureHint . t))))])))))
 
         (emcp-test-client-with-response client response
                                         '((method . "tools/call")
