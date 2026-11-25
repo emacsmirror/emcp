@@ -375,13 +375,13 @@ mismatch."
              (headers (plist-get http-request :headers))
              (origin (alist-get 'Origin headers))
              (body (or (plist-get http-request :body) ""))))
-     ;; Block all requests to unexpected paths
-     ((not (equal path (process-get (emcp--server-transport server) :emcp-path)))
-      (invalid-path path))
      ;; Block requests with unexpected Origin headers to prevent DNS
      ;; rebinding attacks
      ((not (emcp-http--origin-allowed-p origin))
       (forbidden-origin origin))
+     ;; Block all requests to unexpected paths
+     ((not (equal path (process-get (emcp--server-transport server) :emcp-path)))
+      (invalid-path path))
      ;; The 2026-07-28 MCP spec only allows POST requests
      ((not (eq method 'POST))
       (method-not-allowed method))
