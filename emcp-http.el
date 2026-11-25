@@ -50,9 +50,7 @@ t means arbitrary choice at runtime."
 (defcustom emcp-http-keep-alive-interval 5
   "Seconds between keep-alive comments on open SSE streams.
 
-Keep-alives stop clients and proxies from closing idle streams.  They
-are also how EMCP notices that a client has closed a stream, because a
-closed connection only becomes apparent when sending."
+Keep-alives stop clients and proxies from closing idle streams."
   :group 'emcp
   :type 'number)
 
@@ -79,23 +77,29 @@ LOG-LEVEL is the HTTP log level."
         (emcp--server-close-subscriptions server)
       (http-server-stop transport))))
 
-(defun emcp-http--sse-stream (send-response on-open on-disconnect)
-  "Respond with an SSE stream through the http-server function SEND-RESPONSE.
+(defun emcp-http--sse-stream (http-request send-response on-open on-disconnect)
+  "Respond to HTTP-REQUEST with an SSE stream through SEND-RESPONSE.
 
-Once the stream is open, call ON-OPEN with a function SEND that is
-called as (funcall SEND MESSAGE &optional FINAL) to send the JSON-RPC
-MESSAGE alist as an event.  If FINAL is non-nil, end the stream after
-MESSAGE.  SEND does nothing after the stream has ended.
+SEND-RESPONSE is the http-server function that responds to
+HTTP-REQUEST.  Once the stream is open, call ON-OPEN with a function
+SEND that is called as (funcall SEND MESSAGE &optional FINAL) to send
+the JSON-RPC MESSAGE alist as an event.  If FINAL is non-nil, end the
+stream after MESSAGE.  SEND does nothing after the stream has ended.
 
 Send a keep-alive comment every `emcp-http-keep-alive-interval' seconds.
-If the client closes the stream, call ON-DISCONNECT with the error that
-revealed it.  This can happen before ON-OPEN, if the client disconnects
-before the stream opens, or synchronously while ON-OPEN is still
-running, e.g. when its first SEND fails."
+If the stream breaks, e.g. because the client closes it, call
+ON-DISCONNECT with an error describing the cause.  This can happen
+before ON-OPEN, if the client disconnects before the stream opens, or
+synchronously while ON-OPEN is still running, e.g. when its first SEND
+fails."
   (let (send-chunk timer)
     (cl-labels ((close ()
                   (cancel-timer timer)
                   (setq send-chunk nil))
+                (disconnect (err)
+                  (when send-chunk
+                    (close)
+                    (funcall on-disconnect err)))
                 (write (chunk final)
                   (when send-chunk
                     (condition-case err
@@ -106,9 +110,7 @@ running, e.g. when its first SEND fails."
                       ;; client that closes with unread data causes a
                       ;; connection reset, i.e. a `file-error' while
                       ;; the process is still open
-                      (error
-                       (close)
-                       (funcall on-disconnect err)))))
+                      (error (disconnect err)))))
                 (send (message &optional final)
                   (write (concat "data: " (json-serialize message) "\n\n") final))
                 (body (chunk-fn)
@@ -116,16 +118,22 @@ running, e.g. when its first SEND fails."
                         timer (run-at-time emcp-http-keep-alive-interval
                                            emcp-http-keep-alive-interval
                                            #'write ":\n\n" nil))
-                  (funcall on-open #'send)))
+                  (funcall on-open #'send))
+                (on-abort (reason)
+                  (disconnect (if (eq reason 'client)
+                                  '(http-server-client-disconnected)
+                                '(http-server-error "Server closed the connection")))))
       (condition-case err
-          (funcall send-response
-                   `( :status OK
-                      :headers ((Content-Type . "text/event-stream")
-                                (Cache-Control . "no-cache")
-                                ;; Recommended by the spec to stop
-                                ;; proxies from buffering events
-                                (X-Accel-Buffering . "no"))
-                      :body ,#'body))
+          (progn
+            (http-server-on-abort http-request #'on-abort)
+            (funcall send-response
+                     `( :status OK
+                        :headers ((Content-Type . "text/event-stream")
+                                  (Cache-Control . "no-cache")
+                                  ;; Recommended by the spec to stop
+                                  ;; proxies from buffering events
+                                  (X-Accel-Buffering . "no"))
+                        :body ,#'body)))
         (error
          ;; Without a timer, the error comes from writing the headers,
          ;; e.g. because the client has already disconnected.  Later
@@ -302,7 +310,7 @@ mismatch."
                  (:success
                   (let (subscription)
                     (emcp-http--sse-stream
-                     send-response
+                     http-request send-response
                      (lambda (send)
                        (setq subscription (emcp--server-subscribe
                                            server context request outcome send))
@@ -353,7 +361,7 @@ mismatch."
                  ;; notifications.
                  (unless responded
                    (emcp-http--sse-stream
-                    send-response
+                    http-request send-response
                     (lambda (send-message) (setq send-event send-message))
                     (lambda (err)
                       (log-disconnect context err)

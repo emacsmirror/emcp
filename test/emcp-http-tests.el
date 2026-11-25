@@ -355,10 +355,9 @@ Return the acknowledgment."
         (should (eq (emcp-test-http-read-event conn) :comment))))))
 
 (ert-deftest emcp-tests-http-listen-client-disconnect ()
-  "A subscription is removed after its client disconnects.
-
-EMCP only notices the disconnect when the next keep-alive fails."
-  (let ((emcp-http-keep-alive-interval 0.05))
+  "A subscription is removed as soon as its client disconnects."
+  ;; Long enough that no keep-alive reveals the disconnect
+  (let ((emcp-http-keep-alive-interval 60))
     (emcp-test-with-http-server server (emcp--server-build)
       (emcp-test-with-http-connection conn server
         (emcp-tests--http-listen conn 1 '((toolsListChanged . t)))
@@ -430,10 +429,9 @@ The client receives an internal error instead."
         (should-not (emcp-test-http-read-event conn))))))
 
 (ert-deftest emcp-tests-http-async-tool-disconnect ()
-  "A client disconnect cancels the pending request.
-
-EMCP only notices the disconnect when the next keep-alive fails."
-  (let ((emcp-http-keep-alive-interval 0.05)
+  "A client disconnect cancels the pending request right away."
+  ;; Long enough that no keep-alive reveals the disconnect
+  (let ((emcp-http-keep-alive-interval 60)
         (emcp-test-pending-calls nil)
         (cancelled nil))
     (emcp-test-with-http-server server

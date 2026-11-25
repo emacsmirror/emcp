@@ -902,9 +902,7 @@ Default: ~"127.0.0.1"~
 
 : Seconds between keep-alive comments on open SSE streams.
 :
-: Keep-alives stop clients and proxies from closing idle streams.  They
-: are also how EMCP notices that a client has closed a stream, because a
-: closed connection only becomes apparent when sending.
+: Keep-alives stop clients and proxies from closing idle streams.
 
 Default: ~5~
 

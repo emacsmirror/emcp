@@ -155,8 +155,7 @@
 
 (ert-deftest emcp-tests-eval-tool-client-disconnect ()
   "A client disconnect dismisses the open confirmation buffer unevaluated."
-  (let ((emcp-http-keep-alive-interval 0.05)
-        (emcp-tools-eval-default-policy 'ask)
+  (let ((emcp-tools-eval-default-policy 'ask)
         (emcp-confirm-notify-function nil)
         (emcp-tests--probe nil)
         (confirm-buffer nil))

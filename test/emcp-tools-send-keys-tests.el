@@ -111,8 +111,7 @@
 
 (ert-deftest emcp-tests-send-keys-tool-client-disconnect ()
   "A client disconnect dismisses the open confirmation buffer without sending the keys."
-  (let ((emcp-http-keep-alive-interval 0.05)
-        (emcp-tools-send-keys-default-policy 'ask)
+  (let ((emcp-tools-send-keys-default-policy 'ask)
         (emcp-confirm-notify-function nil)
         (buf (generate-new-buffer " *emcp-tests-send-keys-disconnect*"))
         (confirm-buffer nil))
