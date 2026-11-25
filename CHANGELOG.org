@@ -6,7 +6,7 @@ The format is based on [[https://keepachangelog.com/en/1.0.0/][Keep a Changelog]
 The major change in this version is that *EMCP now speaks version 2026-07-28* of the MCP spec. If your MCP client only supports the older spec, check out commit a664a410. Unfortunately, supporting both is not viable, because the protocol went through a significant architectural change from stateful to stateless.
 ** Added
 - ~emcp-context-progress~ reports the progress of a request to clients that ask for it with a =progressToken=. Synchronous tools can report progress, too. EMCP then answers with an SSE stream instead of plain JSON. In particular, =info-search= reports progress as it searches all manuals, and confirmation buffers send progress reports too to notify the user in non-Emacs agent UIs and to prevent timeouts by the agent harness.
-- EMCP now offers auto-completion for resources via =completion/complete= requests. ~emcp-defresource~ takes a ~:complete~ function that completes the parameters of a resource template. The =info://{manual}/{node}= template resources completes manual and node names.
+- EMCP now offers auto-completion for prompts and resources via =completion/complete= requests. ~emcp-defprompt~ and ~emcp-defresource~ take a ~:complete~ function that completes the arguments of a prompt or the parameters of a resource template. The =info://{manual}/{node}= template resources completes manual and node names.
 - Resource bodies can signal =emcp-resource-not-found= to report a missing resource.
 - SSE streams send a keep-alive message every =emcp-http-keep-alive-interval= seconds.
 - If the client cancels an =eval= or =send-keys= call while its confirmation buffer is open, the buffer closes without evaluating the code or sending the keys.

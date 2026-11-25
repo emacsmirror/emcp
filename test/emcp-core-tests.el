@@ -486,7 +486,8 @@
 
 The function receives the other parameters from the context."
   (let ((sym (make-symbol "completed")))
-    (eval `(emcp-defresource ,sym "emcp://test/{kind}/{item}" "A completed template."
+    (eval `(emcp-defresource ,sym "emcp://test/{kind}/{item}"
+             "A completed template."
              :complete (lambda (param value arguments)
                          (if (eq param 'kind)
                              (list (concat value "-a") (concat value "-b"))
@@ -516,13 +517,6 @@ The function receives the other parameters from the context."
             (should (equal (aref (alist-get 'values completion) 0) "fruit-1"))
             (should (= (alist-get 'total completion) 150))
             (should (eq (alist-get 'hasMore completion) t)))
-          ;; Prompts have no completions
-          (should (equal (alist-get 'values (alist-get 'completion
-                                                       (emcp-test-response-data
-                                                        (complete '((type . "ref/prompt")
-                                                                    (name . "prompt"))
-                                                                  "arg" "x"))))
-                         []))
           (pcase-dolist (`(,ref ,name)
                          '((((type . "ref/resource") (uri . "emcp://test/{other}")) "kind")
                            (((type . "ref/resource") (uri . "emcp://test/{kind}/{item}")) "other")
@@ -531,6 +525,52 @@ The function receives the other parameters from the context."
             (ert-info ((format "%S %s" ref name))
               (should (= (emcp-tests--error-code (complete ref name "x"))
                          emcp--jsonrpc-invalid-params)))))))))
+
+(ert-deftest emcp-tests-complete-prompt ()
+  "Prompt arguments complete with :complete.
+
+The function receives the other arguments from the context.  Arguments
+of prompts without :complete have no completions."
+  (let ((completed (make-symbol "completed"))
+        (plain (make-symbol "plain")))
+    (eval `(emcp-defprompt ,completed (kind (item "The item" :default nil))
+             "A completed prompt."
+             :name "completed"
+             :complete (lambda (arg value arguments)
+                         (if (eq arg 'kind)
+                             (list (concat value "-a") (concat value "-b"))
+                           (list (format "%s-%s" (alist-get 'kind arguments) value))))
+             '((messages . [])))
+          t)
+    (eval `(emcp-defprompt ,plain (arg)
+             "A prompt without completions."
+             :name "plain"
+             '((messages . [])))
+          t)
+    (emcp-test-with-server server (emcp--server-build :prompts (list completed plain))
+      (let ((client (emcp-test-make-client :server server)))
+        (cl-flet ((complete (prompt name value &optional arguments)
+                    (emcp-test-client-request
+                     client "completion/complete"
+                     `((ref . ((type . "ref/prompt") (name . ,prompt)))
+                       (argument . ((name . ,name) (value . ,value)))
+                       ,@(when arguments `((context . ((arguments . ,arguments)))))))))
+          (should (equal (alist-get 'completion
+                                    (emcp-test-response-data (complete "completed" "kind" "x")))
+                         '((values . ["x-a" "x-b"]) (total . 2) (hasMore . :false))))
+          (should (equal (alist-get 'values
+                                    (alist-get 'completion
+                                               (emcp-test-response-data
+                                                (complete "completed" "item" "apple"
+                                                          '((kind . "fruit"))))))
+                         ["fruit-apple"]))
+          (should (equal (alist-get 'values
+                                    (alist-get 'completion
+                                               (emcp-test-response-data
+                                                (complete "plain" "arg" "x"))))
+                         []))
+          (should (= (emcp-tests--error-code (complete "completed" "other" "x"))
+                     emcp--jsonrpc-invalid-params)))))))
 
 ;;; Request context
 

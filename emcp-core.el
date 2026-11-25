@@ -1091,8 +1091,8 @@ produce an invalid-params response."
   "Complete an argument of a prompt or resource template on SERVER.
 
 SEND-RESPONSE is called with the response to REQUEST.  Arguments of
-resource templates with a :complete function are completed with it, all
-other arguments have no completions."
+prompts and resource templates with a :complete function are completed
+with it, all other arguments have no completions."
   (let* ((params (gethash "params" request))
          (ref (and (hash-table-p params) (gethash "ref" params)))
          (argument (and (hash-table-p params) (gethash "argument" params)))
@@ -1100,50 +1100,49 @@ other arguments have no completions."
          (value (and (hash-table-p argument) (gethash "value" argument)))
          (context (and (hash-table-p params) (gethash "context" params)))
          (arguments (and (hash-table-p context) (gethash "arguments" context))))
-    (cl-flet ((send-error (message)
-                (funcall send-response (emcp--jsonrpc-error
-                                        request emcp--jsonrpc-invalid-params message)))
-              (send-values (values)
-                (funcall send-response
-                         (emcp--mcp-result
-                          request
-                          `((completion
-                             . ((values . ,(vconcat (seq-take values emcp--max-completions)))
-                                (total . ,(length values))
-                                (hasMore . ,(if (> (length values) emcp--max-completions)
-                                                t
-                                              :false)))))))))
+    (cl-flet* ((send-error (message)
+                 (funcall send-response (emcp--jsonrpc-error
+                                         request emcp--jsonrpc-invalid-params message)))
+               (send-values (values)
+                 (funcall send-response
+                          (emcp--mcp-result
+                           request
+                           `((completion
+                              . ((values . ,(vconcat (seq-take values emcp--max-completions)))
+                                 (total . ,(length values))
+                                 (hasMore . ,(if (> (length values) emcp--max-completions)
+                                                 t
+                                               :false))))))))
+               (complete-with (declared complete)
+                 ;; DECLARED are the argument symbols of the prompt or template
+                 (if-let* ((param (seq-find (lambda (p) (equal (symbol-name p) name))
+                                            declared)))
+                     (send-values
+                      (and complete
+                           (funcall complete param value
+                                    ;; Only declared arguments, so that
+                                    ;; clients cannot intern arbitrary symbols
+                                    (cl-loop for p in declared
+                                             for v = (and arguments
+                                                          (gethash (symbol-name p) arguments))
+                                             when (stringp v)
+                                             collect (cons p v)))))
+                   (send-error (format "Unknown argument %s" name)))))
       (pcase (and (hash-table-p ref) (gethash "type" ref))
         ((guard (not (and (stringp name) (stringp value)
                           (or (null arguments) (hash-table-p arguments)))))
          (send-error "Invalid argument or context"))
         ("ref/prompt"
-         (if (gethash (gethash "name" ref) (emcp--server-prompts server))
-             ;; TODO: Implement prompt completions
-             (send-values nil)
+         (if-let* ((sym (gethash (gethash "name" ref) (emcp--server-prompts server))))
+             (let ((prompt (get sym 'emcp-prompt)))
+               (complete-with (plist-get prompt :arguments) (plist-get prompt :complete)))
            (send-error "Unknown prompt")))
         ("ref/resource"
          (if-let* ((uri-template (gethash "uri" ref))
                    ((stringp uri-template))
                    (sym (gethash uri-template (emcp--server-resource-templates server))))
-             (let* ((template-params (emcp-uri--extract-params uri-template))
-                    (param (seq-find (lambda (p) (equal (symbol-name p) name))
-                                     template-params))
-                    (complete (plist-get (get sym 'emcp-resource-template) :complete)))
-               (cond
-                ((not param)
-                 (send-error (format "Unknown argument %s" name)))
-                (complete
-                 (send-values
-                  (funcall complete param value
-                           ;; Only parameters of the template, so that
-                           ;; clients cannot intern arbitrary symbols
-                           (cl-loop for p in template-params
-                                    for v = (and arguments (gethash (symbol-name p) arguments))
-                                    when (stringp v)
-                                    collect (cons p v)))))
-                (t
-                 (send-values nil))))
+             (complete-with (emcp-uri--extract-params uri-template)
+                            (plist-get (get sym 'emcp-resource-template) :complete))
            (send-error "Unknown resource template")))
         (_
          (send-error "Invalid ref"))))))
@@ -1398,6 +1397,11 @@ The following keyword options may appear before BODY:
  :async When non-nil, BODY sends its result or error via the locally
         bound functions `send-result' and `send-error'.  When nil, BODY
         returns a prompt result directly.
+ :complete A function that completes the arguments of the prompt for
+           completion/complete requests.  It is called with the
+           argument symbol, the value typed so far and an alist of the
+           other arguments that the client has already filled in, and
+           returns a list of values, best first.
 
 When the client requests the prompt, execute BODY to produce a result.
 In addition to the declared ARGS, the following symbols are bound:
@@ -1427,13 +1431,14 @@ spec, see this URL
 https://modelcontextprotocol.io/specification/2026-07-28/server/prompts"
   (declare (indent 2) (debug (symbolp sexp stringp body)))
   ;; Parse keyword options before body
-  (let (mcp-name mcp-title mcp-description async-p)
+  (let (mcp-name mcp-title mcp-description async-p complete)
     (while (keywordp (car body))
       (pcase (pop body)
         (:name (setq mcp-name (pop body)))
         (:title (setq mcp-title (pop body)))
         (:description (setq mcp-description (pop body)))
-        (:async (setq async-p (pop body)))))
+        (:async (setq async-p (pop body)))
+        (:complete (setq complete (pop body)))))
     (unless mcp-name
       (setq mcp-name (symbol-name name)))
     (unless mcp-description
@@ -1447,6 +1452,7 @@ https://modelcontextprotocol.io/specification/2026-07-28/server/prompts"
                                 (list sym desc plist))
                                (`(,sym . ,plist)
                                 (list sym nil plist)))))
+           (arg-symbols (mapcar #'car arg-specs))
            (arg-metadata
             (vconcat
              (cl-loop for (sym desc plist) in arg-specs
@@ -1463,10 +1469,15 @@ https://modelcontextprotocol.io/specification/2026-07-28/server/prompts"
             (cl-loop for (sym _desc plist) in arg-specs
                      collect `(,sym (gethash ,(symbol-name sym) ,args-var
                                              ,(plist-get plist :default))))))
+      (when (and complete (not arg-symbols))
+        (error "Prompt %s has no arguments to :complete" name))
       (let ((send-result-var (gensym "send-result"))
             (send-error-var (gensym "send-error")))
         `(progn
-           (put ',name 'emcp-prompt '(:name ,mcp-name :metadata ,metadata))
+           (put ',name 'emcp-prompt (list :name ,mcp-name
+                                          :metadata ',metadata
+                                          :arguments ',arg-symbols
+                                          :complete ,complete))
            (defun ,name (server context ,send-result-var ,send-error-var ,args-var)
              ,docstring
              (ignore server context)
