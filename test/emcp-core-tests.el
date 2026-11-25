@@ -382,7 +382,8 @@
 (ert-deftest emcp-tests-resource-read-errors ()
   ;; A URI that no resource matches and a body that signals
   ;; `emcp-resource-not-found' return invalid params, any other error
-  ;; that a body signals returns an internal error.
+  ;; that a body signals returns a generic internal error and
+  ;; propagates.
   (let ((missing (make-symbol "missing"))
         (broken (make-symbol "broken")))
     (eval `(progn
@@ -393,15 +394,20 @@
           t)
     (emcp-test-with-server server (emcp--server-build :resources (list missing broken))
       (let ((client (emcp-test-make-client :server server)))
-        (pcase-dolist (`(,uri ,code)
-                       `(("emcp://test/unknown" ,emcp--jsonrpc-invalid-params)
-                         ("emcp://test/missing" ,emcp--jsonrpc-invalid-params)
-                         ("emcp://test/broken" ,emcp--jsonrpc-internal-error)))
+        (dolist (uri '("emcp://test/unknown" "emcp://test/missing"))
           (ert-info (uri)
             (should (= (emcp-tests--error-code
                         (emcp-test-client-request
                          client "resources/read" `((uri . ,uri))))
-                       code))))))))
+                       emcp--jsonrpc-invalid-params))))
+        (let (response)
+          (should-error (emcp-test-client-send-request
+                         client '((method . "resources/read")
+                                  (params . ((uri . "emcp://test/broken"))))
+                         (lambda (r) (setq response r))))
+          (should (equal (alist-get 'error response)
+                         `((code . ,emcp--jsonrpc-internal-error)
+                           (message . "Internal server error")))))))))
 
 ;;; Request context
 

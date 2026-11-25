@@ -998,7 +998,7 @@ produce an invalid-params response."
                (not-found ()
                  (send-error emcp--jsonrpc-invalid-params "Resource not found"
                              `((uri . ,uri)))))
-      (condition-case err
+      (condition-case nil
           (cond
            ((not (stringp uri))
             (send-error emcp--jsonrpc-invalid-params "Missing or invalid uri"))
@@ -1011,9 +1011,7 @@ produce an invalid-params response."
            (t
             (not-found)))
         (emcp-resource-not-found
-         (not-found))
-        (error
-         (send-error emcp--jsonrpc-internal-error (error-message-string err)))))))
+         (not-found))))))
 
 (defun emcp--server-request--tools-list (server _context request send-response)
   "List all tool definitions on SERVER.
