@@ -1155,6 +1155,39 @@ SEND-RESPONSE is called with the response to REQUEST."
   (emcp--send-list request send-response 'tools
                    (emcp--server-tools server) 'emcp-tool))
 
+(defconst emcp--json-types
+  '("string" "number" "integer" "boolean" "null" "object" "array")
+  "The JSON schema types that tool arguments can have.")
+
+(defun emcp--json-type-p (value type)
+  "Return non-nil if the parsed JSON VALUE has the JSON schema TYPE."
+  (pcase type
+    ("string" (stringp value))
+    ("number" (numberp value))
+    ;; JSON schema counts numbers without a fractional part, e.g. 1.0, as integers
+    ("integer" (or (integerp value) (and (floatp value) (= value (ffloor value)))))
+    ("boolean" (memq value '(t :false)))
+    ("null" (eq value :null))
+    ("object" (hash-table-p value))
+    ("array" (vectorp value))))
+
+(defun emcp--validate-arguments (schema args)
+  "Return an error message if ARGS do not conform to SCHEMA, otherwise nil.
+
+SCHEMA is the inputSchema of a tool and ARGS the hash table of its
+arguments.  Only the parts of JSON schema that `emcp-deftool' generates
+are checked: required properties and the type of each property.  Unknown
+properties are allowed."
+  (let ((properties (alist-get 'properties schema)))
+    (or (cl-loop for name across (alist-get 'required schema)
+                 unless (gethash name args)
+                 return (format "missing required argument %s" name))
+        (cl-loop for key being the hash-keys of args using (hash-values value)
+                 ;; Avoid interning arbitrary keys from the client
+                 for type = (alist-get 'type (alist-get (intern-soft key) properties))
+                 when (and type (not (emcp--json-type-p value type)))
+                 return (format "argument %s must be of type %s" key type)))))
+
 (defun emcp--server-request--tools-call (server context request send-response)
   "Execute a tool on SERVER with request CONTEXT.
 
@@ -1162,7 +1195,11 @@ SEND-RESPONSE is called with the response to REQUEST."
   (let* ((params (gethash "params" request))
          (name (and (hash-table-p params) (gethash "name" params)))
          (tool (gethash name (emcp--server-tools server)))
-         (args (emcp--request-arguments params)))
+         (args (emcp--request-arguments params))
+         (invalid (and tool args
+                       (emcp--validate-arguments
+                        (alist-get 'inputSchema (plist-get (get tool 'emcp-tool) :metadata))
+                        args))))
     (cl-flet ((send-result (result)
                 (funcall send-response (emcp--mcp-result request result)))
               (send-error (code message &optional data)
@@ -1173,6 +1210,12 @@ SEND-RESPONSE is called with the response to REQUEST."
        ;; The schema requires an object, so anything else is malformed
        ((not args)
         (send-error emcp--jsonrpc-invalid-params "Arguments must be an object"))
+       ;; The spec reports invalid arguments as tool execution errors, so
+       ;; that the model can correct them
+       (invalid
+        (send-result `((content . [((type . "text")
+                                    (text . ,(format "Invalid arguments: %s" invalid)))])
+                       (isError . t))))
        (t
         (funcall tool server context #'send-result #'send-error args))))))
 
@@ -1207,9 +1250,15 @@ Signal an error for unknown keywords and malformed plists."
 ARGS is a list of argument specifications.  Each element is either a
 bare symbol or a list (SYMBOL [DESCRIPTION] [:type TYPE] [:default
 DEFAULT]).  Arguments with a :default are optional in MCP; all others
-are required.  TYPE ones of the JSON schema types \"string\",
+are required.  TYPE is one of the JSON schema types \"string\",
 \"number\", \"integer\", \"boolean\", \"null\", \"object\", \"array\".
 The default TYPE is \"string\".
+
+Before BODY runs, the arguments are validated against the input schema
+that ARGS describe.  If they are invalid, e.g. a required argument is
+missing or has the wrong type, the client gets a tool error result
+instead.  In BODY, JSON false binds boolean arguments to nil, JSON
+objects are hash tables and arrays are vectors.
 
 The following keyword options may appear before BODY:
 
@@ -1282,6 +1331,10 @@ https://modelcontextprotocol.io/specification/2026-07-28/server/tools"
                                 (list sym desc plist))
                                (`(,sym . ,plist)
                                 (list sym nil plist)))))
+           (_ (cl-loop for (sym _ plist) in arg-specs
+                       for type = (plist-get plist :type)
+                       unless (or (null type) (member type emcp--json-types))
+                       do (error "Unknown type %S of argument %s" type sym)))
            (properties
             (cl-loop for (sym desc plist) in arg-specs
                      collect
@@ -1305,8 +1358,12 @@ https://modelcontextprotocol.io/specification/2026-07-28/server/tools"
            (args-var (gensym "args"))
            (arg-bindings
             (cl-loop for (sym _ plist) in arg-specs
-                     collect `(,sym (gethash ,(symbol-name sym) ,args-var
-                                             ,(plist-get plist :default)))))
+                     for value = `(gethash ,(symbol-name sym) ,args-var
+                                           ,(plist-get plist :default))
+                     collect `(,sym ,(if (equal (plist-get plist :type) "boolean")
+                                         `(let ((value ,value))
+                                            (unless (eq value :false) value))
+                                       value))))
            (send-result-var (gensym "send-result"))
            (send-error-var (gensym "send-error")))
       `(progn

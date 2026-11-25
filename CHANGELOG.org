@@ -28,12 +28,14 @@ The major change in this version is that *EMCP now speaks version 2026-07-28* of
 - EMCP rejects all requests with an =Origin= header with =403 Forbidden=, which effectively prevents any connections from browsers to prevent any illegitimate requests.
 - EMCP warns when =emcp-http-host= is not a loopback address.
 - Invalid params errors (=-32602=) always come with HTTP status =400=.
+- Tools validate their arguments against the input schema that ~emcp-deftool~ generates before running. Missing required arguments and arguments of the wrong type return a tool error result that tells the model what to fix. ~emcp-deftool~ signals an error for unknown argument types.
 ** Removed
 - Sessions and the =initialize= handshake. The HTTP transport no longer issues =Mcp-Session-Id= and answers =GET= and =DELETE= requests with =405 Method Not Allowed=.
 ** Fixed
 - Calling an unknown tool or prompt returns error code =-32602= instead of an internal error.
 - Listing prompts no longer fails when a prompt has a =:title=.
 - =prompts/get= returns error code =-32602= when a required argument is missing or an argument is not a string, instead of running the prompt.
+- JSON =false= binds boolean tool arguments to nil instead of the truthy =:false=, and =null= for an argument that is not of type =null= is an invalid argument instead of the truthy =:null=.
 - List requests with a =cursor= return error code =-32602= instead of the full list, because EMCP never hands out cursors.
 - =resources/read= without a string =uri= returns error code =-32602= instead of an internal error.
 - Errors in resource bodies answer =resources/read= with a generic =Internal server error= message like tools and prompts, instead of sending the Lisp error message to the client. The log still shows the full error.

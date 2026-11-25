@@ -251,6 +251,52 @@
                                                                      (b . ((type . "number")))))
                                                       (required . ["name" "a" "b"]))))])))))))))
 
+(ert-deftest emcp-tests-tool-argument-validation ()
+  ;; Tools must validate their inputs and report invalid ones as tool
+  ;; execution errors, see the tools security considerations and error
+  ;; handling in the spec
+  (let ((sym (make-symbol "typed-tool")))
+    (eval
+     `(emcp-deftool ,sym ((text) (count :type "integer" :default 1)
+                          (loud :type "boolean" :default t) (tags :type "array" :default [])
+                          (options :type "object" :default nil) (ratio :type "number" :default 0)
+                          (nothing :type "null" :default :null))
+        "A tool with typed arguments."
+        `((content . [((type . "text")
+                       (text . ,(format "%S" (list text count loud (length tags)
+                                                   (hash-table-p options) ratio nothing))))])))
+     t)
+    (emcp-test-with-server server (emcp--server-build :tools (list sym))
+      (let ((client (emcp-test-make-client :server server)))
+        (cl-flet ((call (arguments)
+                    (emcp-test-response-data
+                     (emcp-test-client-request client "tools/call"
+                                               `((name . ,(symbol-name sym))
+                                                 (arguments . ,arguments))))))
+          (ert-info ("valid arguments, false binds nil and unknown keys are ignored")
+            (should (equal (call '((text . "hi") (count . 2.0) (loud . :false) (tags . ["a"])
+                                   (options . ((a . 1))) (ratio . 0.5) (nothing . :null)
+                                   (unknown . 1)))
+                           '((content . [((type . "text")
+                                          (text . "(\"hi\" 2.0 nil 1 t 0.5 :null)"))])))))
+          (pcase-dolist (`(,arguments ,message)
+                         '((((unknown . 1)) "missing required argument text")
+                           (((text . :null)) "argument text must be of type string")
+                           (((text . "hi") (count . 1.5)) "argument count must be of type integer")
+                           (((text . "hi") (loud . "yes")) "argument loud must be of type boolean")
+                           (((text . "hi") (tags . "a")) "argument tags must be of type array")
+                           (((text . "hi") (options . ["a"])) "argument options must be of type object")
+                           (((text . "hi") (ratio . "1")) "argument ratio must be of type number")
+                           (((text . "hi") (nothing . 0)) "argument nothing must be of type null")))
+            (ert-info ((format "%S" arguments))
+              (should (equal (call arguments)
+                             `((content . [((type . "text")
+                                            (text . ,(concat "Invalid arguments: " message)))])
+                               (isError . t)))))))))))
+
+(ert-deftest emcp-tests-tool-unknown-argument-type ()
+  (should-error (macroexpand '(emcp-deftool tool ((a :type "text")) "A tool." nil))))
+
 (ert-deftest emcp-tests-async-tool ()
   (let ((sym (make-symbol "async-tool")))
     (eval
