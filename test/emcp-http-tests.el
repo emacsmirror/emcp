@@ -387,6 +387,42 @@ Return the acknowledgment."
         (should (= (emcp-tests--http-subscription-id notification) 3)))
       (should-not (emcp-test-http-read-event conn)))))
 
+(emcp-deftool emcp-tests--http-progress-tool ()
+  "A synchronous tool that reports progress."
+  :name "progress"
+  (emcp-context-progress context 1 2 "Half done")
+  ;; Not larger than the last progress, so it is dropped
+  (emcp-context-progress context 1 2)
+  (emcp-context-progress context 2 2)
+  '((content . [((type . "text") (text . "done"))])))
+
+(ert-deftest emcp-tests-http-progress ()
+  "Progress of a synchronous tool turns the response into an SSE stream.
+
+Without a progress token, the tool answers with plain JSON."
+  (let ((emcp--progress-min-interval 0))
+    (emcp-test-with-http-server server
+        (emcp--server-build :tools '(emcp-tests--http-progress-tool))
+      (emcp-test-with-http-connection conn server
+        (let ((response (emcp-test-http-request
+                         conn 'POST (emcp-test-make-request "tools/call" '((name . "progress"))
+                                                            :progress-token "token"))))
+          (should (equal (emcp-tests--http-header response "Content-Type")
+                         "text/event-stream"))
+          (should (equal (alist-get 'params (emcp-test-http-read-event conn))
+                         '((progressToken . "token") (progress . 1) (total . 2)
+                           (message . "Half done"))))
+          (should (equal (alist-get 'params (emcp-test-http-read-event conn))
+                         '((progressToken . "token") (progress . 2) (total . 2))))
+          (should (equal (alist-get 'content (alist-get 'result (emcp-test-http-read-event conn)))
+                         [((type . "text") (text . "done"))]))
+          (should-not (emcp-test-http-read-event conn))))
+      (emcp-test-with-http-connection conn server
+        (let ((response (emcp-test-http-request
+                         conn 'POST (emcp-test-make-request "tools/call" '((name . "progress"))))))
+          (should (equal (emcp-tests--http-header response "Content-Type")
+                         "application/json")))))))
+
 ;;; Async responses
 
 (ert-deftest emcp-tests-http-async-tool-stream ()

@@ -368,11 +368,12 @@ marker is appended."
         (cl-pushnew (match-string-no-properties 1) manuals :test #'equal))
       (nreverse manuals))))
 
-(defun emcp-tools--info-search-manuals (pattern manuals)
+(defun emcp-tools--info-search-manuals (pattern manuals &optional on-manual)
   "Search the indices of MANUALS for PATTERN.
 
 Return a list of (MANUAL ENTRY NODE) triples.  Skip manuals that cannot
-be read."
+be read.  After each manual, call ON-MANUAL, if non-nil, with the number
+of manuals searched so far and the name of the manual."
   ;; Index entry format: "* ENTRY:  NODE." - same pattern as Info-apropos-matches
   (let ((re (format "\n\\* +\\([^\n]*%s[^\n]*\\):[ \t]+\\([^\n]+\\)\\." pattern))
         ;; Skip fontifying menus like `Info-apropos-matches' does,
@@ -381,18 +382,23 @@ be read."
         matches)
     (with-temp-buffer
       (Info-mode)
-      (dolist (manual manuals)
-        (condition-case nil
-            ;; Resolve the file once, because looking it up in all Info
-            ;; directories for every node is slow
-            (let ((file (Info-find-file manual)))
-              (dolist (index-node (Info-index-nodes file))
-                (Info-find-node file index-node)
-                (goto-char (point-min))
-                (while (re-search-forward re nil t)
-                  (push (list manual (match-string 1) (match-string 2))
-                        matches))))
-          (error nil))))
+      (cl-loop
+       for manual in manuals
+       for searched from 1
+       do
+       (condition-case nil
+           ;; Resolve the file once, because looking it up in all Info
+           ;; directories for every node is slow
+           (let ((file (Info-find-file manual)))
+             (dolist (index-node (Info-index-nodes file))
+               (Info-find-node file index-node)
+               (goto-char (point-min))
+               (while (re-search-forward re nil t)
+                 (push (list manual (match-string 1) (match-string 2))
+                       matches))))
+         (error nil))
+       (when on-manual
+         (funcall on-manual searched manual))))
     (nreverse matches)))
 
 (emcp-deftool emcp-tools-info-search
@@ -407,10 +413,14 @@ be read."
          ;; Search in temporary Info buffers instead of with
          ;; `Info-apropos-matches', which shows the *info* buffer,
          ;; writes to the echo area and pauses on broken manuals
-         (let ((Info-history-list Info-history-list)
-               (inhibit-message t))
+         (let* ((Info-history-list Info-history-list)
+                (inhibit-message t)
+                (manuals (if manual (list manual) (emcp-tools--info-manuals))))
            (emcp-tools--info-search-manuals
-            pattern (if manual (list manual) (emcp-tools--info-manuals))))))
+            pattern manuals
+            (lambda (searched name)
+              (emcp-context-progress context searched (length manuals)
+                                     (format "Searched the %s manual" name)))))))
     (if matches
         `((content . ,(vconcat
                        (mapcar

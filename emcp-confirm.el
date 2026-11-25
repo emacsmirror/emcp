@@ -81,6 +81,17 @@ buffer-local `kill-buffer-hook' is a no-op on the decision path.")
 (defvar-local emcp-confirm--ready-time nil
   "Time after which the confirm buffer accepts input.")
 
+(defconst emcp-confirm--progress-interval 10
+  "Seconds between progress notifications while a confirmation waits.
+
+Clients may reset the timeout of a request on progress, so that a tool
+call does not time out while the user decides.")
+
+(defun emcp-confirm--report-waiting (context start)
+  "Report to the client of CONTEXT that the user is deciding since START."
+  (emcp-context-progress context (round (float-time (time-since start)))
+                         nil "Waiting for confirmation in Emacs"))
+
 (defun emcp-confirm--block-input ()
   "Buffer-local `pre-command-hook' that drops input during the grace period."
   (if-let* ((ready emcp-confirm--ready-time)
@@ -426,6 +437,14 @@ Returns the buffer."
         (setq emcp-confirm--ready-time
               (time-add (current-time) emcp-confirm-input-delay))
         (add-hook 'pre-command-hook #'emcp-confirm--block-input nil t)))
+    ;; Report first "progress" immediately, so that the agent UI can
+    ;; alert the user about the confirmation buffer waiting in Emacs
+    (let ((timer (run-at-time 0 emcp-confirm--progress-interval
+                              #'emcp-confirm--report-waiting context (current-time))))
+      (with-current-buffer buf
+        ;; Stop the timer when the buffer is dismissed in any way,
+        ;; e.g. because the user made a decision
+        (add-hook 'kill-buffer-hook (lambda () (cancel-timer timer)) nil t)))
     ;; Registered last, because it runs right away if the request is
     ;; already cancelled
     (emcp-context-on-cancel context #'emcp-confirm--cancel buf on-cancel)

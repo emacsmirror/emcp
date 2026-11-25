@@ -451,7 +451,51 @@ clients of SERVER.  Set it with `setf'."
   (request-id nil :documentation "The JSON-RPC request id, or nil.")
   (number nil :documentation "The number of the request on its server, or nil.")
   (cancelled nil :documentation "Non-nil once the request has been cancelled.")
-  (cancel-hooks nil :documentation "(FUNCTION . ARGS) to call on cancellation, newest first."))
+  (cancel-hooks nil :documentation "(FUNCTION . ARGS) to call on cancellation, newest first.")
+  (progress-token nil :documentation "The progressToken of the request, or nil.")
+  (last-progress nil :documentation "The last progress value sent, or nil.")
+  (last-progress-time nil :documentation "When the last progress was sent, or nil.")
+  (notify nil :documentation "Function that sends a notification about the request
+to the client, or nil once the request has been answered.  It is called
+as (funcall NOTIFY MESSAGE) with a JSON-RPC MESSAGE alist."))
+
+(defconst emcp--progress-min-interval 0.1
+  "Minimum seconds between two progress notifications for a request.
+
+The spec recommends rate limiting progress notifications.")
+
+(defun emcp-context-progress (context progress &optional total message)
+  "Report PROGRESS on the request of CONTEXT to the client.
+
+PROGRESS and the optional TOTAL are numbers, MESSAGE a string for
+humans.  Call this from the body of a tool, prompt or resource, or from
+the callbacks of an async body.
+
+Do nothing if the client did not ask for progress, the request has been
+answered or cancelled, or PROGRESS is not larger than the last progress
+value, as the spec requires.  Also skip progress that comes sooner than
+`emcp--progress-min-interval' after the last one."
+  (when-let* ((token (emcp-context-progress-token context))
+              (notify (emcp-context-notify context))
+              ((not (emcp-context-cancelled context)))
+              ((or (null (emcp-context-last-progress context))
+                   (> progress (emcp-context-last-progress context))))
+              ((or (null (emcp-context-last-progress-time context))
+                   (>= (float-time (time-since (emcp-context-last-progress-time context)))
+                       emcp--progress-min-interval))))
+    (setf (emcp-context-last-progress context) progress
+          (emcp-context-last-progress-time context) (current-time))
+    (emcp--log (emcp-context-server context) context
+      (debug (format "< Progress %s%s%s"
+                     progress
+                     (if total (format "/%s" total) "")
+                     (if message (format ": %s" message) ""))))
+    (funcall notify (emcp--jsonrpc-notification
+                     "notifications/progress"
+                     `((progressToken . ,token)
+                       (progress . ,progress)
+                       ,@(when total `((total . ,total)))
+                       ,@(when message `((message . ,message))))))))
 
 (defun emcp-context-on-cancel (context function &rest args)
   "Call FUNCTION with ARGS when the request of CONTEXT is cancelled.
@@ -498,7 +542,8 @@ the JSON-RPC error CODE, MESSAGE and DATA."
          (version (funcall field "protocolVersion"))
          (capabilities (funcall field "clientCapabilities"))
          (client-info (funcall field "clientInfo"))
-         (log-level (funcall field "logLevel")))
+         (log-level (funcall field "logLevel"))
+         (progress-token (and (hash-table-p meta) (gethash "progressToken" meta))))
     (cl-flet ((fail (code message &optional data)
                 (signal 'emcp-invalid-request (list code message data))))
       (cond
@@ -522,6 +567,8 @@ the JSON-RPC error CODE, MESSAGE and DATA."
        ((and log-level (not (member log-level emcp--mcp-log-level-names)))
         (fail emcp--jsonrpc-invalid-params
               (format "Invalid log level in _meta: %S" log-level)))
+       ((and progress-token (not (or (stringp progress-token) (integerp progress-token))))
+        (fail emcp--jsonrpc-invalid-params "Invalid _meta field progressToken"))
        (t
         ;; Every request with a context is counted here exactly once,
         ;; including subscriptions/listen, which bypasses
@@ -532,6 +579,7 @@ the JSON-RPC error CODE, MESSAGE and DATA."
                         :client-info client-info
                         :client-capabilities capabilities
                         :request-id (gethash "id" request)
+                        :progress-token progress-token
                         ;; Client ids are only unique per client
                         :number (cl-incf (emcp--server-request-count server)))))
           (emcp--server-record-request server context request)
@@ -815,6 +863,9 @@ has been cancelled via `emcp--context-cancel' by then."
                                                          (alist-get 'error response))))))
                   (unless dropped
                     (setq responded t)
+                    ;; Prevent more progress notifications after
+                    ;; sending the response
+                    (setf (emcp-context-notify context) nil)
                     (condition-case err
                         (progn
                           (funcall send-response response)

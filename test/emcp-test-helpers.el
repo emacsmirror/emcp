@@ -93,13 +93,14 @@ clientInfo alist sent with every request, if any."
 
 (cl-defun emcp-test-make-request-meta
     (&key (protocol-version (car emcp-supported-versions))
-          client-capabilities client-info log-level omit)
+          client-capabilities client-info log-level progress-token omit)
   "Build a request _meta alist.
 
-PROTOCOL-VERSION, CLIENT-CAPABILITIES (default {}), CLIENT-INFO and
-LOG-LEVEL set the respective fields; nil CLIENT-INFO and LOG-LEVEL leave
-them out.  OMIT is a list of keywords among :protocol-version,
-:client-capabilities and :client-info whose fields are left out."
+PROTOCOL-VERSION, CLIENT-CAPABILITIES (default {}), CLIENT-INFO,
+LOG-LEVEL and PROGRESS-TOKEN set the respective fields; nil CLIENT-INFO,
+LOG-LEVEL and PROGRESS-TOKEN leave them out.  OMIT is a list of keywords
+among :protocol-version, :client-capabilities and :client-info whose
+fields are left out."
   (let ((fields `((:protocol-version io.modelcontextprotocol/protocolVersion
                                      ,protocol-version)
                   (:client-capabilities io.modelcontextprotocol/clientCapabilities
@@ -107,7 +108,9 @@ them out.  OMIT is a list of keywords among :protocol-version,
                   ,@(when client-info
                       `((:client-info io.modelcontextprotocol/clientInfo ,client-info)))
                   ,@(when log-level
-                      `((:log-level io.modelcontextprotocol/logLevel ,log-level))))))
+                      `((:log-level io.modelcontextprotocol/logLevel ,log-level)))
+                  ,@(when progress-token
+                      `((:progress-token progressToken ,progress-token))))))
     (cl-loop for (keyword key value) in fields
              unless (memq keyword omit)
              collect (cons key value))))

@@ -350,38 +350,51 @@ mismatch."
                      (emcp--jsonrpc-error request code error-message data))
                     (emcp--server-record-error server)))))
              (respond (context request)
-               (let (responded response-computed send-event)
-                 (emcp--server-on-request
-                  server context request
-                  (lambda (rpc-response)
-                    ;; The first response that goes out wins
-                    (unless responded
-                      ;; If we have opened an SSE stream for
-                      ;; asynchronous responses
-                      (if send-event
-                          (progn
-                            ;; All work for the request is done now,
-                            ;; so a disconnect during the send must
-                            ;; not cancel it anymore
-                            (setq response-computed t)
-                            (funcall send-event rpc-response t))
-                        ;; In the synchronous case, send immediately
-                        (send-rpc-response rpc-response))
-                      (setq responded t))))
-                 ;; If the response is asynchronous (so no response
-                 ;; has been sent yet), open an SSE stream to let the
-                 ;; client know of progress via Keep-Alive
-                 ;; notifications.
-                 (unless responded
-                   (emcp-http--sse-stream
-                    http-request send-response
-                    (lambda (send-message) (setq send-event send-message))
-                    (lambda (err)
-                      (log-disconnect context err)
-                      ;; If the connection closes before the response
-                      ;; is computed, cancel the request
-                      (unless response-computed
-                        (emcp--context-cancel context))))))))
+               (let (responded response-computed stream-opened send-event)
+                 (cl-flet ((open-stream ()
+                             (unless stream-opened
+                               (setq stream-opened t)
+                               (emcp-http--sse-stream
+                                http-request send-response
+                                (lambda (send-message) (setq send-event send-message))
+                                (lambda (err)
+                                  (log-disconnect context err)
+                                  ;; If the connection closes before
+                                  ;; the response is computed, cancel
+                                  ;; the request
+                                  (unless response-computed
+                                    (emcp--context-cancel context)))))))
+                   (setf (emcp-context-notify context)
+                         (lambda (message)
+                           ;; Notifications such as progress need an
+                           ;; SSE stream, even while a synchronous
+                           ;; body still runs
+                           (open-stream)
+                           (when send-event
+                             (funcall send-event message))))
+                   (emcp--server-on-request
+                    server context request
+                    (lambda (rpc-response)
+                      ;; The first response that goes out wins
+                      (unless responded
+                        ;; If we have opened an SSE stream for
+                        ;; notifications or asynchronous responses
+                        (if stream-opened
+                            (progn
+                              ;; All work for the request is done now,
+                              ;; so a disconnect during the send must
+                              ;; not cancel it anymore
+                              (setq response-computed t)
+                              (when send-event
+                                (funcall send-event rpc-response t)))
+                          ;; In the synchronous case, send immediately
+                          (send-rpc-response rpc-response))
+                        (setq responded t))))
+                   ;; If the response is asynchronous (so no response
+                   ;; has been sent yet), open an SSE stream to keep
+                   ;; the connection alive until the response
+                   (unless responded
+                     (open-stream))))))
     (cond*
      ((bind* (path (plist-get http-request :path))
              (method (plist-get http-request :method))
