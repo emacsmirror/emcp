@@ -279,7 +279,7 @@ mismatch."
                                              "request")
                                      (string-join emcp-supported-versions ", "))
                              `((supported . ,(vconcat emcp-supported-versions))
-                               (requested . ,(if (stringp requested) requested :null)))))))
+                               (requested . ,(if (stringp requested) requested "")))))))
              (mismatching-headers (request mismatch)
                (emcp--log server nil
                  (warning (format "Header mismatch: %s" (emcp--log-escape mismatch)))
