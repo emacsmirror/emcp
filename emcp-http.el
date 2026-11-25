@@ -30,7 +30,10 @@
 (require 'emcp-core)
 
 (defcustom emcp-http-host "127.0.0.1"
-  "Host address to bind to for HTTP connections."
+  "Host address to bind to for HTTP connections.
+
+EMCP has no authentication, so anyone who can connect to this address
+can control Emacs."
   :group 'emcp
   :type 'string)
 
@@ -53,6 +56,11 @@ Keep-alives stop clients and proxies from closing idle streams."
   :group 'emcp
   :type 'number)
 
+(defun emcp-http--loopback-host-p (host)
+  "Return non-nil if HOST only accepts connections from this machine."
+  (or (member host '("localhost" "::1"))
+      (string-prefix-p "127." host)))
+
 (cl-defun emcp-http--start-transport (server &key (log-level 'info))
   "Start an HTTP transport for SERVER.
 
@@ -67,7 +75,14 @@ LOG-LEVEL is the HTTP log level."
                     :extra-headers '(MCP-Protocol-Version Mcp-Method Mcp-Name))))
     (setf (emcp--server-transport server) transport)
     (process-put transport :emcp-path emcp-http-path)
-    (emcp--log server nil (info "HTTP transport started"))))
+    (emcp--log server nil (info "HTTP transport started"))
+    ;; The spec recommends binding to localhost (SHOULD)
+    (unless (emcp-http--loopback-host-p emcp-http-host)
+      (display-warning
+       'emcp
+       (format (concat "EMCP server %s listens on %s, which is not a loopback "
+                       "address.  Anyone who can connect to it can control Emacs.")
+               (emcp--server-name server) emcp-http-host)))))
 
 (defun emcp-http--port (server)
   "Return the port that the HTTP transport of SERVER listens on."

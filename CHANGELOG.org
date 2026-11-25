@@ -24,6 +24,7 @@ The major change in this version is that *EMCP now speaks version 2026-07-28* of
 - =M-x emcp-reload= notifies clients about changed tool, prompt and resource lists through =subscriptions/listen= streams as described in the new spec.
 - ~emcp-defresource~ signals an error for URI templates with expressions other than ~{name}~ and ~{+name}~, such as ~{?query}~, instead of silently treating them as parameter names, and for a ~:ttl-ms~ that is not a non-negative integer.
 - EMCP rejects all requests with an =Origin= header with =403 Forbidden=, which effectively prevents any connections from browsers to prevent any illegitimate requests.
+- EMCP warns when =emcp-http-host= is not a loopback address.
 - Invalid params errors (=-32602=) always come with HTTP status =400=.
 ** Removed
 - Sessions and the =initialize= handshake. The HTTP transport no longer issues =Mcp-Session-Id= and answers =GET= and =DELETE= requests with =405 Method Not Allowed=.

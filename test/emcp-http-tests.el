@@ -78,6 +78,24 @@ with keyword arguments for `emcp-test-http-request'."
               (should (= (alist-get 'code (alist-get 'error json))
                          emcp--jsonrpc-invalid-request)))))))))
 
+(ert-deftest emcp-tests-http-non-loopback-warning ()
+  "Binding to an address other than loopback shows a warning."
+  (dolist (host '("127.0.0.1" "localhost" "0.0.0.0"))
+    (ert-info (host)
+      (let ((emcp-http-host host)
+            (start (symbol-function 'http-server-start))
+            warnings)
+        (cl-letf (((symbol-function 'display-warning)
+                   (lambda (type message &rest _) (push (cons type message) warnings)))
+                  ;; Do not actually open a port to the network
+                  ((symbol-function 'http-server-start)
+                   (lambda (&rest args)
+                     (apply start (plist-put args :host "127.0.0.1")))))
+          (emcp-test-with-http-server server (emcp--server-build)))
+        (if (equal host "0.0.0.0")
+            (should (eq (caar warnings) 'emcp))
+          (should-not warnings))))))
+
 (ert-deftest emcp-tests-http-method-not-allowed ()
   (emcp-test-with-http-server server (emcp--server-build)
     (dolist (method '(GET DELETE))
