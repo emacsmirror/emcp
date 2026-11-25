@@ -675,6 +675,16 @@ META-ARGS override or omit _meta fields, see `emcp-test-make-request-meta'."
                          client method `((name . ,name) (arguments . ,arguments))))
                        emcp--jsonrpc-invalid-params))))))))
 
+(ert-deftest emcp-tests-list-rejects-cursor ()
+  "Lists come in one page, so every cursor is invalid params."
+  (emcp-test-with-server server (apply #'emcp--server-build emcp-test-primitives)
+    (let ((client (emcp-test-make-client :server server)))
+      (dolist (method '("tools/list" "prompts/list" "resources/list" "resources/templates/list"))
+        (ert-info (method)
+          (should (= (emcp-tests--error-code
+                      (emcp-test-client-request client method '((cursor . ""))))
+                     emcp--jsonrpc-invalid-params)))))))
+
 ;;; Results
 
 (defconst emcp-tests--all-requests

@@ -889,17 +889,32 @@ SEND-RESPONSE is called with the response to REQUEST."
                                  `((icons . ,emcp--mcp-server-icons))))))))
              emcp-list-ttl-ms "public"))))
 
+(defun emcp--send-list (request send-response key table property)
+  "Answer the list REQUEST with the definitions in TABLE.
+
+The definitions are the :metadata of the PROPERTY of each symbol in
+TABLE, and they are sent under KEY via SEND-RESPONSE."
+  (let* ((params (gethash "params" request))
+         (cursor (if (hash-table-p params) (gethash "cursor" params :null) :null)))
+    (funcall
+     send-response
+     (if (eq cursor :null)
+         (emcp--mcp-result
+          request
+          (let ((descriptions (cl-loop for sym being the hash-values of table
+                                       collect (plist-get (get sym property) :metadata))))
+            (emcp--mcp-cacheable `((,key . ,(vconcat descriptions)))
+                                 emcp-list-ttl-ms "public")))
+       ;; EMCP sends all definitions at once and never a nextCursor,
+       ;; so any cursor is invalid
+       (emcp--jsonrpc-error request emcp--jsonrpc-invalid-params "Invalid cursor")))))
+
 (defun emcp--server-request--prompts-list (server _context request send-response)
   "List all prompt definitions on SERVER.
 
 SEND-RESPONSE is called with the response to REQUEST."
-  (let* ((prompts (emcp--server-prompts server))
-         (descriptions (cl-loop for prompt being the hash-values of prompts
-                                collect (plist-get (get prompt 'emcp-prompt) :metadata))))
-    (funcall send-response
-             (emcp--mcp-result
-              request (emcp--mcp-cacheable `((prompts . ,(vconcat descriptions)))
-                                           emcp-list-ttl-ms "public")))))
+  (emcp--send-list request send-response 'prompts
+                   (emcp--server-prompts server) 'emcp-prompt))
 
 (defun emcp--request-arguments (params)
   "Return the arguments of the tools/call or prompts/get PARAMS.
@@ -935,25 +950,15 @@ SEND-RESPONSE is called with the response to REQUEST."
   "List all static resources on SERVER.
 
 SEND-RESPONSE is called with the response to REQUEST."
-  (let* ((resources (emcp--server-resources server))
-         (descriptions (cl-loop for sym being the hash-values of resources
-                                collect (plist-get (get sym 'emcp-resource) :metadata))))
-    (funcall send-response
-             (emcp--mcp-result
-              request (emcp--mcp-cacheable `((resources . ,(vconcat descriptions)))
-                                           emcp-list-ttl-ms "public")))))
+  (emcp--send-list request send-response 'resources
+                   (emcp--server-resources server) 'emcp-resource))
 
 (defun emcp--server-request--resources-templates-list (server _context request send-response)
   "List all resource templates on SERVER.
 
 SEND-RESPONSE is called with the response to REQUEST."
-  (let* ((templates (emcp--server-resource-templates server))
-         (descriptions (cl-loop for sym being the hash-values of templates
-                                collect (plist-get (get sym 'emcp-resource-template) :metadata))))
-    (funcall send-response
-             (emcp--mcp-result
-              request (emcp--mcp-cacheable `((resourceTemplates . ,(vconcat descriptions)))
-                                           emcp-list-ttl-ms "public")))))
+  (emcp--send-list request send-response 'resourceTemplates
+                   (emcp--server-resource-templates server) 'emcp-resource-template))
 
 (defun emcp--server-find-resource-template (server uri)
   "Find a resource template on SERVER matching URI.
@@ -1010,13 +1015,8 @@ invalid-params response."
   "List all tool definitions on SERVER.
 
 SEND-RESPONSE is called with the response to REQUEST."
-  (let* ((tools (emcp--server-tools server))
-         (descriptions (cl-loop for tool being the hash-values of tools
-                                collect (plist-get (get tool 'emcp-tool) :metadata))))
-    (funcall send-response
-             (emcp--mcp-result
-              request (emcp--mcp-cacheable `((tools . ,(vconcat descriptions)))
-                                           emcp-list-ttl-ms "public")))))
+  (emcp--send-list request send-response 'tools
+                   (emcp--server-tools server) 'emcp-tool))
 
 (defun emcp--server-request--tools-call (server context request send-response)
   "Execute a tool on SERVER with request CONTEXT.
