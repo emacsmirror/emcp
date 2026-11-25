@@ -978,13 +978,14 @@ Return (SYMBOL . PARAMS) or nil."
 (defun emcp--server-request--resources-read (server context request send-response)
   "Read a resource on SERVER in the request CONTEXT.
 
-SEND-RESPONSE is called with the response to REQUEST.  Unknown resources
-or resources that signal `emcp-resource-not-found' produce an
-invalid-params response."
+SEND-RESPONSE is called with the response to REQUEST.  A missing uri,
+unknown resources or resources that signal `emcp-resource-not-found'
+produce an invalid-params response."
   (let* ((params (gethash "params" request))
-         (uri (gethash "uri" params))
-         (static (gethash uri (emcp--server-resources server)))
-         (match (unless static (emcp--server-find-resource-template server uri)))
+         (uri (and (hash-table-p params) (gethash "uri" params)))
+         (static (and (stringp uri) (gethash uri (emcp--server-resources server))))
+         (match (and (stringp uri) (not static)
+                     (emcp--server-find-resource-template server uri)))
          (sym (or static (car match)))
          (ttl-ms (plist-get (or (get sym 'emcp-resource) (get sym 'emcp-resource-template))
                             :ttl-ms)))
@@ -999,6 +1000,8 @@ invalid-params response."
                              `((uri . ,uri)))))
       (condition-case err
           (cond
+           ((not (stringp uri))
+            (send-error emcp--jsonrpc-invalid-params "Missing or invalid uri"))
            ;; Static resource
            (static
             (funcall sym server context #'send-result #'send-error uri))
