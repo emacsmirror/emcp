@@ -262,8 +262,13 @@ mismatch."
                (emcp--log server nil
                  (warning "Invalid JSON-RPC message")
                  (debug (log-message rpc-message)))
-               (send-json 'Bad-Request (emcp--jsonrpc-error nil emcp--jsonrpc-invalid-request
-                                                            "Invalid request")))
+               ;; Echo the id if it can be read, as the spec requires
+               (let ((id (and (hash-table-p rpc-message) (gethash "id" rpc-message))))
+                 (send-json 'Bad-Request
+                            (emcp--jsonrpc-error (when (or (stringp id) (integerp id))
+                                                   rpc-message)
+                                                 emcp--jsonrpc-invalid-request
+                                                 "Invalid request"))))
              (legacy-initialize (request)
                (emcp--log server nil
                  (warning "Rejecting initialize from a legacy client")
