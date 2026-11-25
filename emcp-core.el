@@ -213,11 +213,11 @@ for a notification and nil otherwise."
        (equal (gethash "jsonrpc" object) "2.0")
        (if (stringp (gethash "method" object))
            (if-let* ((id (gethash "id" object)))
-               (when (or (stringp id) (numberp id))
+               (when (or (stringp id) (integerp id))
                  'request)
              'notification)
          (when-let* ((id (gethash "id" object))
-                     ((or (stringp id) (numberp id))))
+                     ((or (stringp id) (integerp id))))
            (cond
             ((gethash "result" object)
              'result)
