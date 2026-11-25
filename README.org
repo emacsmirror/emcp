@@ -99,6 +99,14 @@ EMCP provides auto-completion candidates for clients that support that via MCP. 
 #+attr_html: :width 640
 [[./media/auto-complete.webp]]
 
+** Progress
+
+Tools that take a while report their progress to clients that support it. For example, =info-search= reports each manual it has searched, and =eval= and =send-keys= report when they are waiting for your confirmation in Emacs.
+
+#+caption: Claude Code shows the progress of =info-search= through all Info manuals
+#+attr_html: :width 640
+[[./media/progress.webp]]
+
 * Profiles
 :PROPERTIES:
 :CUSTOM_ID: profiles
