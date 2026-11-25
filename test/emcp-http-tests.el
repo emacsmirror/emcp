@@ -310,7 +310,7 @@ Return the acknowledgment."
 (ert-deftest emcp-tests-http-listen-missing-filter ()
   ;; Answered like invalid params in other requests, not as a stream
   (emcp-tests-with-http-response response (emcp-test-make-request "subscriptions/listen")
-    (should (= (plist-get response :status) 200))
+    (should (= (plist-get response :status) 400))
     (should (equal (emcp-tests--http-header response "Content-Type") "application/json"))
     (should (= (alist-get 'code
                           (alist-get 'error (emcp-tests--parse-http-response-body response)))

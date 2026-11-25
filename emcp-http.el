@@ -300,10 +300,10 @@ mismatch."
                (send-json 'Bad-Request
                           (emcp--jsonrpc-error request code error-message data)))
              (send-rpc-response (response)
-               (let ((status (if (eql (alist-get 'code (alist-get 'error response))
-                                      emcp--jsonrpc-method-not-found)
-                                 'Not-Found
-                               'OK)))
+               (let ((status (pcase (alist-get 'code (alist-get 'error response))
+                               ((pred (eql emcp--jsonrpc-method-not-found)) 'Not-Found)
+                               ((pred (eql emcp--jsonrpc-invalid-params)) 'Bad-Request)
+                               (_ 'OK))))
                  (send-json status response)))
              (log-disconnect (context err)
                ;; Besides disconnects, this reveals other send errors
