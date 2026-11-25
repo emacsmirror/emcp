@@ -550,7 +550,7 @@ Share screenshots of all visible Emacs frames.
 #+end_src
 
 # begin:resources
-*** =info://{manual}/{node}= [[./emcp-resources.el::161][~emcp-resource-info-node~]]
+*** =info://{manual}/{node}= [[./emcp-resources.el::191][~emcp-resource-info-node~]]
 :PROPERTIES:
 :CUSTOM_ID: resource-info-node
 :END:
@@ -612,7 +612,7 @@ Read a node from an Emacs Info manual.
 #+end_src
 
 # begin:tools
-*** =apropos= [[./emcp-tools.el::37][~emcp-tools-apropos~]]
+*** =apropos= [[./emcp-tools.el::38][~emcp-tools-apropos~]]
 :PROPERTIES:
 :CUSTOM_ID: tool-apropos
 :END:
@@ -623,7 +623,7 @@ Parameters:
 - =pattern= (string) :: Regular expression to search for
 - =kind= (string, optional) :: Restrict results to a kind of symbol ("any", "function", "command", "macro", "variable", "custom", "face", "feature" or "widget")
 
-*** =describe= [[./emcp-tools.el::320][~emcp-tools-describe~]]
+*** =describe= [[./emcp-tools.el::321][~emcp-tools-describe~]]
 :PROPERTIES:
 :CUSTOM_ID: tool-describe
 :END:
@@ -648,7 +648,7 @@ an accept or reject mode for the whole server.
 Parameters:
 - =code= (string) :: Multiple top-level forms are wrapped in an implicit `progn'.
 
-*** =find-definition= [[./emcp-tools.el::155][~emcp-tools-find-definition~]]
+*** =find-definition= [[./emcp-tools.el::156][~emcp-tools-find-definition~]]
 :PROPERTIES:
 :CUSTOM_ID: tool-find-definition
 :END:
@@ -659,7 +659,7 @@ Parameters:
 - =symbol= (string) :: Name of the symbol to look up.
 - =kind= (string, optional) :: Restrict to a kind of definition ("any", "function", "command", "macro", "variable", "custom", "face", "feature" or "widget").
 
-*** =find-references= [[./emcp-tools.el::272][~emcp-tools-find-references~]]
+*** =find-references= [[./emcp-tools.el::273][~emcp-tools-find-references~]]
 :PROPERTIES:
 :CUSTOM_ID: tool-find-references
 :END:
@@ -670,7 +670,7 @@ Parameters:
 - =symbol= (string) :: Name of the symbol to look up.
 - =kind= (string, optional) :: Restrict to a kind of reference ("any", "function", "command", "macro", "variable", "custom", "face", "feature" or "widget").
 
-*** =get-variable= [[./emcp-tools.el::412][~emcp-tools-get-variable~]]
+*** =get-variable= [[./emcp-tools.el::430][~emcp-tools-get-variable~]]
 :PROPERTIES:
 :CUSTOM_ID: tool-get-variable
 :END:
@@ -684,7 +684,7 @@ variables.
 Parameters:
 - =name= (string) :: Symbol
 
-*** =info-search= [[./emcp-tools.el::379][~emcp-tools-info-search~]]
+*** =info-search= [[./emcp-tools.el::392][~emcp-tools-info-search~]]
 :PROPERTIES:
 :CUSTOM_ID: tool-info-search
 :END:
@@ -718,7 +718,7 @@ one.
 Parameters:
 - =keys= (string) :: Key sequence in `kbd' notation, e.g. =C-x C-f=, =M-x list-buffers RET=, or =h e l l o= for literal characters.
 
-*** =set-variable= [[./emcp-tools.el::430][~emcp-tools-set-variable~]]
+*** =set-variable= [[./emcp-tools.el::448][~emcp-tools-set-variable~]]
 :PROPERTIES:
 :CUSTOM_ID: tool-set-variable
 :END:
@@ -840,7 +840,7 @@ Default: ~"*EMCP confirm*"~
 
 Default: ~0.2~
 
-** [[./emcp-confirm.el::267][~emcp-confirm-notify-darwin-bundle-id~]]
+** [[./emcp-confirm.el::278][~emcp-confirm-notify-darwin-bundle-id~]]
 :PROPERTIES:
 :CUSTOM_ID: custom-emcp-confirm-notify-darwin-bundle-id
 :END:
@@ -854,7 +854,7 @@ Default: ~0.2~
 
 Default: ~"org.gnu.Emacs"~
 
-** [[./emcp-confirm.el::325][~emcp-confirm-notify-function~]]
+** [[./emcp-confirm.el::336][~emcp-confirm-notify-function~]]
 :PROPERTIES:
 :CUSTOM_ID: custom-emcp-confirm-notify-function
 :END:
@@ -886,16 +886,19 @@ Default: ~emcp-confirm-notify-default~
 
 Default: ~nil~
 
-** [[./emcp-http.el::33][~emcp-http-host~]]
+** [[./emcp-http.el::32][~emcp-http-host~]]
 :PROPERTIES:
 :CUSTOM_ID: custom-emcp-http-host
 :END:
 
 : Host address to bind to for HTTP connections.
+:
+: EMCP has no authentication, so anyone who can connect to this address
+: can control Emacs.
 
 Default: ~"127.0.0.1"~
 
-** [[./emcp-http.el::50][~emcp-http-keep-alive-interval~]]
+** [[./emcp-http.el::52][~emcp-http-keep-alive-interval~]]
 :PROPERTIES:
 :CUSTOM_ID: custom-emcp-http-keep-alive-interval
 :END:
@@ -906,7 +909,7 @@ Default: ~"127.0.0.1"~
 
 Default: ~5~
 
-** [[./emcp-http.el::45][~emcp-http-path~]]
+** [[./emcp-http.el::47][~emcp-http-path~]]
 :PROPERTIES:
 :CUSTOM_ID: custom-emcp-http-path
 :END:
@@ -915,7 +918,7 @@ Default: ~5~
 
 Default: ~"/mcp"~
 
-** [[./emcp-http.el::38][~emcp-http-port~]]
+** [[./emcp-http.el::40][~emcp-http-port~]]
 :PROPERTIES:
 :CUSTOM_ID: custom-emcp-http-port
 :END:
@@ -1013,7 +1016,7 @@ Default: ~"*EMCP servers*"~
 
 Default: ~ask~
 
-** [[./emcp-tools.el::262][~emcp-tools-find-references-max-lines~]]
+** [[./emcp-tools.el::263][~emcp-tools-find-references-max-lines~]]
 :PROPERTIES:
 :CUSTOM_ID: custom-emcp-tools-find-references-max-lines
 :END:

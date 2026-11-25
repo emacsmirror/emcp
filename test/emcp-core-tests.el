@@ -409,6 +409,59 @@
                          `((code . ,emcp--jsonrpc-internal-error)
                            (message . "Internal server error")))))))))
 
+;;; Completion
+
+(ert-deftest emcp-tests-complete-resource-template ()
+  "Template parameters complete with :complete, limited to 100 values.
+
+The function receives the other parameters from the context."
+  (let ((sym (make-symbol "completed")))
+    (eval `(emcp-defresource ,sym "emcp://test/{kind}/{item}" "A completed template."
+             :complete (lambda (param value arguments)
+                         (if (eq param 'kind)
+                             (list (concat value "-a") (concat value "-b"))
+                           (mapcar (lambda (i) (format "%s-%d" (alist-get 'kind arguments) i))
+                                   (number-sequence 1 150))))
+             '((contents . [])))
+          t)
+    (emcp-test-with-server server (emcp--server-build :resources (list sym)
+                                                      :prompts '(emcp-test--prompt))
+      (let ((client (emcp-test-make-client :server server)))
+        (cl-flet ((complete (ref name value &optional arguments)
+                    (emcp-test-client-request
+                     client "completion/complete"
+                     `((ref . ,ref) (argument . ((name . ,name) (value . ,value)))
+                       ,@(when arguments `((context . ((arguments . ,arguments)))))))))
+          (should (equal (alist-get 'completion (emcp-test-response-data
+                                                 (complete '((type . "ref/resource")
+                                                             (uri . "emcp://test/{kind}/{item}"))
+                                                           "kind" "x")))
+                         '((values . ["x-a" "x-b"]) (total . 2) (hasMore . :false))))
+          (let ((completion (alist-get 'completion
+                                       (emcp-test-response-data
+                                        (complete '((type . "ref/resource")
+                                                    (uri . "emcp://test/{kind}/{item}"))
+                                                  "item" "" '((kind . "fruit")))))))
+            (should (= (length (alist-get 'values completion)) 100))
+            (should (equal (aref (alist-get 'values completion) 0) "fruit-1"))
+            (should (= (alist-get 'total completion) 150))
+            (should (eq (alist-get 'hasMore completion) t)))
+          ;; Prompts have no completions
+          (should (equal (alist-get 'values (alist-get 'completion
+                                                       (emcp-test-response-data
+                                                        (complete '((type . "ref/prompt")
+                                                                    (name . "prompt"))
+                                                                  "arg" "x"))))
+                         []))
+          (pcase-dolist (`(,ref ,name)
+                         '((((type . "ref/resource") (uri . "emcp://test/{other}")) "kind")
+                           (((type . "ref/resource") (uri . "emcp://test/{kind}/{item}")) "other")
+                           (((type . "ref/prompt") (name . "missing")) "arg")
+                           (((type . "ref/unknown")) "arg")))
+            (ert-info ((format "%S %s" ref name))
+              (should (= (emcp-tests--error-code (complete ref name "x"))
+                         emcp--jsonrpc-invalid-params)))))))))
+
 ;;; Request context
 
 (defun emcp-tests--describe-context (context)
@@ -761,6 +814,7 @@ META-ARGS override or omit _meta fields, see `emcp-test-make-request-meta'."
            (capabilities (alist-get 'capabilities result))
            (info (alist-get 'io.modelcontextprotocol/serverInfo (alist-get '_meta result))))
       (should (equal (alist-get 'supportedVersions result) ["2026-07-28"]))
+      (should (assq 'completions capabilities))
       ;; List changes are announced via subscriptions/listen
       (dolist (primitive '(tools prompts resources))
         (should (eq (alist-get 'listChanged (alist-get primitive capabilities)) t)))

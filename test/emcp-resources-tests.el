@@ -58,6 +58,17 @@
             (should (= (alist-get 'code error) emcp--jsonrpc-invalid-params))
             (should (equal (alist-get 'data error) `((uri . ,uri))))))))))
 
+(ert-deftest emcp-tests-info-complete ()
+  "Manuals and the nodes of a manual complete, prefix matches first."
+  (should (equal (car (emcp-resources--info-complete 'manual "eli" nil)) "elisp"))
+  (let ((nodes (emcp-resources--info-complete 'node "buffer cont" '((manual . "elisp")))))
+    (should (equal (car nodes) "Buffer Contents")))
+  ;; Substring matches follow
+  (should (member "Buffer Contents"
+                  (emcp-resources--info-complete 'node "contents" '((manual . "elisp")))))
+  ;; Nodes need a manual
+  (should-not (emcp-resources--info-complete 'node "Top" nil)))
+
 (ert-deftest emcp-tests-info-replace-xrefs ()
   ;; *note Node::
   (should (equal (emcp-resources--info-replace-xrefs "*note Symbols::" "elisp")

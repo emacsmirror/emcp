@@ -29,6 +29,7 @@
 (require 'info)
 
 (require 'emcp-core)
+(require 'emcp-info)
 (require 'emcp-uri)
 
 ;;; Info manual resource
@@ -160,11 +161,40 @@ MANUAL is the current manual.  NAV is from
     (when lines
       (string-join (nreverse lines) "\n"))))
 
+(defun emcp-resources--info-nodes (manual)
+  "Return the names of the nodes in MANUAL, or nil if it cannot be read."
+  (with-temp-buffer
+    (Info-mode)
+    (condition-case nil
+        (let ((Info-history-list Info-history-list))
+          (delete "*" (mapcar #'car (Info-build-node-completions
+                                     (Info-find-file manual)))))
+      (error nil))))
+
+(defun emcp-resources--info-complete (param value arguments)
+  "Complete the parameter PARAM of an info:// URI from VALUE.
+
+ARGUMENTS is an alist of the other parameters.  Values that start with
+VALUE come first, followed by those that only contain it, ignoring case."
+  (let* ((candidates (pcase param
+                       ('manual (emcp-info--manuals))
+                       ('node (when-let* ((manual (alist-get 'manual arguments)))
+                                (emcp-resources--info-nodes manual)))))
+         (completion-ignore-case t)
+         (prefixed (all-completions value candidates)))
+    (append prefixed
+            (seq-filter (lambda (candidate)
+                          (and (string-search (downcase value) (downcase candidate))
+                               (not (member candidate prefixed))))
+                        candidates))))
+
 (emcp-defresource emcp-resource-info-node "info://{manual}/{node}"
   "Read a node from an Emacs Info manual."
   :name "info-node"
   :title "Info Node"
+  :description "Emacs Info manual node, e.g. info://elisp/Buffer%20Contents"
   :mime-type "text/plain"
+  :complete #'emcp-resources--info-complete
   (let ((text (emcp-resources--info-read-node manual node)))
     `((contents . [((uri . ,uri)
                     (mimeType . "text/plain")

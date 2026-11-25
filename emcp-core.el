@@ -435,7 +435,8 @@ clients of SERVER.  Set it with `setf'."
 
 (defun emcp--server-capabilities (_server)
   "Describe MCP server capabilities of SERVER."
-  '((prompts . ((listChanged . t)))
+  '((completions)
+    (prompts . ((listChanged . t)))
     (resources . ((listChanged . t)))
     (tools . ((listChanged . t)))))
 
@@ -915,6 +916,8 @@ has been cancelled via `emcp--context-cancel' by then."
            (emcp--server-request--resources-templates-list server context request #'log-and-send))
           ("resources/read"
            (emcp--server-request--resources-read server context request #'log-and-send))
+          ("completion/complete"
+           (emcp--server-request--complete server context request #'log-and-send))
           ("tools/list"
            (emcp--server-request--tools-list server context request #'log-and-send))
           ("tools/call"
@@ -1063,6 +1066,70 @@ produce an invalid-params response."
             (not-found)))
         (emcp-resource-not-found
          (not-found))))))
+
+(defconst emcp--max-completions 100
+  "The maximum number of values in a completion/complete result.")
+
+(defun emcp--server-request--complete (server _context request send-response)
+  "Complete an argument of a prompt or resource template on SERVER.
+
+SEND-RESPONSE is called with the response to REQUEST.  Arguments of
+resource templates with a :complete function are completed with it, all
+other arguments have no completions."
+  (let* ((params (gethash "params" request))
+         (ref (and (hash-table-p params) (gethash "ref" params)))
+         (argument (and (hash-table-p params) (gethash "argument" params)))
+         (name (and (hash-table-p argument) (gethash "name" argument)))
+         (value (and (hash-table-p argument) (gethash "value" argument)))
+         (context (and (hash-table-p params) (gethash "context" params)))
+         (arguments (and (hash-table-p context) (gethash "arguments" context))))
+    (cl-flet ((send-error (message)
+                (funcall send-response (emcp--jsonrpc-error
+                                        request emcp--jsonrpc-invalid-params message)))
+              (send-values (values)
+                (funcall send-response
+                         (emcp--mcp-result
+                          request
+                          `((completion
+                             . ((values . ,(vconcat (seq-take values emcp--max-completions)))
+                                (total . ,(length values))
+                                (hasMore . ,(if (> (length values) emcp--max-completions)
+                                                t
+                                              :false)))))))))
+      (pcase (and (hash-table-p ref) (gethash "type" ref))
+        ((guard (not (and (stringp name) (stringp value)
+                          (or (null arguments) (hash-table-p arguments)))))
+         (send-error "Invalid argument or context"))
+        ("ref/prompt"
+         (if (gethash (gethash "name" ref) (emcp--server-prompts server))
+             ;; TODO: Implement prompt completions
+             (send-values nil)
+           (send-error "Unknown prompt")))
+        ("ref/resource"
+         (if-let* ((uri-template (gethash "uri" ref))
+                   ((stringp uri-template))
+                   (sym (gethash uri-template (emcp--server-resource-templates server))))
+             (let* ((template-params (emcp-uri--extract-params uri-template))
+                    (param (seq-find (lambda (p) (equal (symbol-name p) name))
+                                     template-params))
+                    (complete (plist-get (get sym 'emcp-resource-template) :complete)))
+               (cond
+                ((not param)
+                 (send-error (format "Unknown argument %s" name)))
+                (complete
+                 (send-values
+                  (funcall complete param value
+                           ;; Only parameters of the template, so that
+                           ;; clients cannot intern arbitrary symbols
+                           (cl-loop for p in template-params
+                                    for v = (and arguments (gethash (symbol-name p) arguments))
+                                    when (stringp v)
+                                    collect (cons p v)))))
+                (t
+                 (send-values nil))))
+           (send-error "Unknown resource template")))
+        (_
+         (send-error "Invalid ref"))))))
 
 (defun emcp--server-request--tools-list (server _context request send-response)
   "List all tool definitions on SERVER.
@@ -1369,6 +1436,11 @@ The following keyword options may appear before BODY:
  :async When non-nil, BODY sends its result or error via the locally
         bound functions `send-result' and `send-error'.  When nil, BODY
         returns a resource result directly.
+ :complete A function that completes the parameters of a resource
+           template for completion/complete requests.  It is called
+           with the parameter symbol, the value typed so far and an
+           alist of the other parameters that the client has already
+           filled in, and returns a list of values, best first.
 
 When the client reads the resource, execute BODY to produce a result.
 In addition to the template parameters, the following symbols are bound
@@ -1403,7 +1475,7 @@ To report that the requested resource does not exist, BODY signals
 `emcp-resource-not-found'.  Any other error is reported to the client as
 an internal error."
   (declare (indent 2) (debug (symbolp stringp stringp body)))
-  (let (mcp-name mcp-title mcp-description mime-type (ttl-ms 0) async-p)
+  (let (mcp-name mcp-title mcp-description mime-type (ttl-ms 0) async-p complete)
     (while (keywordp (car body))
       (pcase (pop body)
         (:name (setq mcp-name (pop body)))
@@ -1411,7 +1483,8 @@ an internal error."
         (:description (setq mcp-description (pop body)))
         (:mime-type (setq mime-type (pop body)))
         (:ttl-ms (setq ttl-ms (pop body)))
-        (:async (setq async-p (pop body)))))
+        (:async (setq async-p (pop body)))
+        (:complete (setq complete (pop body)))))
     (unless mcp-name
       (setq mcp-name (symbol-name name)))
     (unless mcp-description
@@ -1423,6 +1496,8 @@ an internal error."
                      collect `(,sym (alist-get ',sym ,params-var))))
            (send-result-var (gensym "send-result"))
            (send-error-var (gensym "send-error")))
+      (when (and complete (not args))
+        (error "Static resource %s has no parameters to :complete" uri-or-template))
       (let ((metadata
              `((,(if args 'uriTemplate 'uri) . ,uri-or-template)
                (name . ,mcp-name)
@@ -1437,7 +1512,8 @@ an internal error."
                           :metadata ',metadata
                           :match (emcp-uri--compile-template
                                   ,uri-or-template)
-                          :ttl-ms (emcp--resource-ttl-ms ,ttl-ms)))
+                          :ttl-ms (emcp--resource-ttl-ms ,ttl-ms)
+                          :complete ,complete))
                (defun ,name (server context ,send-result-var ,send-error-var uri ,params-var)
                  ,docstring
                  (ignore server context uri)

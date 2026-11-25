@@ -33,6 +33,7 @@
 (require 'url-util)
 
 (require 'emcp-core)
+(require 'emcp-info)
 
 (emcp-deftool emcp-tools-apropos
     ((pattern "Regular expression to search for")
@@ -355,19 +356,6 @@ marker is appended."
                          (text . ,(format "No documentation found for %s."
                                           symbol)))])))))))
 
-(defun emcp-tools--info-manuals ()
-  "Return the names of all manuals in the Info directory."
-  (with-temp-buffer
-    (Info-mode)
-    (Info-directory)
-    (goto-char (point-min))
-    (re-search-forward "\\* Menu: *\n" nil t)
-    (let (manuals)
-      ;; Menu entries look like "* Emacs: (emacs).  The extensible editor."
-      (while (re-search-forward "\\*.*: *(\\([^)]+\\))" nil t)
-        (cl-pushnew (match-string-no-properties 1) manuals :test #'equal))
-      (nreverse manuals))))
-
 (defun emcp-tools--info-search-manuals (pattern manuals &optional on-manual)
   "Search the indices of MANUALS for PATTERN.
 
@@ -415,7 +403,7 @@ of manuals searched so far and the name of the manual."
          ;; writes to the echo area and pauses on broken manuals
          (let* ((Info-history-list Info-history-list)
                 (inhibit-message t)
-                (manuals (if manual (list manual) (emcp-tools--info-manuals))))
+                (manuals (if manual (list manual) (emcp-info--manuals))))
            (emcp-tools--info-search-manuals
             pattern manuals
             (lambda (searched name)
