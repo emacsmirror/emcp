@@ -355,25 +355,44 @@ marker is appended."
                          (text . ,(format "No documentation found for %s."
                                           symbol)))])))))))
 
-(defun emcp-tools--info-search-manual (pattern manual)
-  "Search indices of MANUAL for PATTERN.
+(defun emcp-tools--info-manuals ()
+  "Return the names of all manuals in the Info directory."
+  (with-temp-buffer
+    (Info-mode)
+    (Info-directory)
+    (goto-char (point-min))
+    (re-search-forward "\\* Menu: *\n" nil t)
+    (let (manuals)
+      ;; Menu entries look like "* Emacs: (emacs).  The extensible editor."
+      (while (re-search-forward "\\*.*: *(\\([^)]+\\))" nil t)
+        (cl-pushnew (match-string-no-properties 1) manuals :test #'equal))
+      (nreverse manuals))))
 
-Return a list of (MANUAL ENTRY NODE) triples."
+(defun emcp-tools--info-search-manuals (pattern manuals)
+  "Search the indices of MANUALS for PATTERN.
+
+Return a list of (MANUAL ENTRY NODE) triples.  Skip manuals that cannot
+be read."
   ;; Index entry format: "* ENTRY:  NODE." - same pattern as Info-apropos-matches
   (let ((re (format "\n\\* +\\([^\n]*%s[^\n]*\\):[ \t]+\\([^\n]+\\)\\." pattern))
+        ;; Skip fontifying menus like `Info-apropos-matches' does,
+        ;; because it takes half of the time
+        (Info-fontify-maximum-menu-size nil)
         matches)
     (with-temp-buffer
       (Info-mode)
-      (condition-case nil
-          (progn
-            (Info-find-node manual "Top")
-            (dolist (index-node (Info-index-nodes))
-              (Info-find-node manual index-node)
-              (goto-char (point-min))
-              (while (re-search-forward re nil t)
-                (push (list manual (match-string 1) (match-string 2))
-                      matches))))
-        (error nil)))
+      (dolist (manual manuals)
+        (condition-case nil
+            ;; Resolve the file once, because looking it up in all Info
+            ;; directories for every node is slow
+            (let ((file (Info-find-file manual)))
+              (dolist (index-node (Info-index-nodes file))
+                (Info-find-node file index-node)
+                (goto-char (point-min))
+                (while (re-search-forward re nil t)
+                  (push (list manual (match-string 1) (match-string 2))
+                        matches))))
+          (error nil))))
     (nreverse matches)))
 
 (emcp-deftool emcp-tools-info-search
@@ -384,13 +403,14 @@ Return a list of (MANUAL ENTRY NODE) triples."
   :name "info-search"
   :title "Search Info Manuals"
   :annotations (:read-only t :open-world nil)
-  (let ((matches (if manual
-                     ;; Restrict to single manual file for faster search
-                     (emcp-tools--info-search-manual pattern manual)
-                   ;; Info-apropos-matches returns t instead of nil
-                   ;; when there are no matches
-                   (let ((result (Info-apropos-matches pattern t)))
-                     (and (listp result) result)))))
+  (let ((matches
+         ;; Search in temporary Info buffers instead of with
+         ;; `Info-apropos-matches', which shows the *info* buffer,
+         ;; writes to the echo area and pauses on broken manuals
+         (let ((Info-history-list Info-history-list)
+               (inhibit-message t))
+           (emcp-tools--info-search-manuals
+            pattern (if manual (list manual) (emcp-tools--info-manuals))))))
     (if matches
         `((content . ,(vconcat
                        (mapcar

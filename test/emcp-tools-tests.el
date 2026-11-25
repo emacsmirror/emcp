@@ -171,6 +171,23 @@ seconds to milliseconds while still exercising the same code paths."
 (defvar emcp-tests--var-target nil
   "Scratch variable used by the get/set-variable tool tests.")
 
+(ert-deftest emcp-tests-info-search-all-manuals-invisible ()
+  "Searching all manuals neither shows nor creates an *info* buffer."
+  (let ((buffer (generate-new-buffer " *emcp-tests-user*"))
+        (info-buffer (get-buffer "*info*")))
+    (unwind-protect
+        (save-window-excursion
+          (set-window-buffer (selected-window) buffer)
+          (with-current-buffer buffer
+            (emcp-test-with-tool-response response 'emcp-tools-info-search
+                                          '((pattern . "buffer-list"))
+              (should (seq-some (lambda (link)
+                                  (string-prefix-p "info://elisp/" (alist-get 'uri link)))
+                                (alist-get 'content (alist-get 'result response))))))
+          (should (eq (window-buffer) buffer))
+          (should (eq (get-buffer "*info*") info-buffer)))
+      (kill-buffer buffer))))
+
 (ert-deftest emcp-tests-get-variable ()
   (let ((emcp-tests--var-target '(1 "two" 3)))
     (emcp-test-with-tool-response response 'emcp-tools-get-variable

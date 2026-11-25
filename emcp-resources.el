@@ -69,7 +69,9 @@ MANUAL is the current manual for same-manual references."
   (with-temp-buffer
     (Info-mode)
     (condition-case err
-        (Info-find-node manual node)
+        ;; Keep the node out of the user's Info history
+        (let ((Info-history-list Info-history-list))
+          (Info-find-node manual node))
       (user-error
        (signal 'emcp-resource-not-found (cdr err))))
     (let* ((text (buffer-substring-no-properties (point-min) (point-max)))
