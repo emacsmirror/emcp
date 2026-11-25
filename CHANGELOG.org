@@ -29,4 +29,6 @@ The major change in this version is that *EMCP now speaks version 2026-07-28* of
 - Calling an unknown tool or prompt returns error code =-32602= instead of an internal error.
 - Listing prompts no longer fails when a prompt has a =:title=.
 - List requests with a =cursor= return error code =-32602= instead of the full list, because EMCP never hands out cursors.
+- Error responses to malformed JSON-RPC requests include the request id if it is a string or an integer.
+- Results that set their own =resultType= keep it instead of being marked =complete=.
 - The =info-search= tool without a =manual= argument no longer shows the =*info*= buffer, writes to the echo area or pauses on broken manuals, and it is about a third faster. Neither =info-search= nor reading =info://= resources adds the nodes they visit to your Info history.

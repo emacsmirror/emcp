@@ -306,11 +306,12 @@ https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/subscrip
   "Build a successful MCP response to REQUEST with RESULT data.
 
 Mark RESULT as complete and add the server info to its _meta entries,
-unless RESULT sets it itself."
+unless RESULT sets them itself."
   (let ((meta (alist-get '_meta result)))
     (emcp--jsonrpc-result
      request
-     `((resultType . "complete")
+     `(,@(unless (assq 'resultType result)
+           '((resultType . "complete")))
        ,@(assq-delete-all '_meta (copy-sequence result))
        (_meta . (,@meta
                  ,@(unless (assq 'io.modelcontextprotocol/serverInfo meta)
