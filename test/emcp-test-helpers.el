@@ -233,7 +233,7 @@ request."
                           :name "emcp-test-http"
                           :buffer ,buffer
                           :host "127.0.0.1"
-                          :service (process-contact (emcp--server-transport ,srv) :service)
+                          :service (emcp-http--port ,srv)
                           :coding 'binary
                           :sentinel #'ignore))
              (process-put ,conn :emcp-test-server ,srv)
@@ -326,7 +326,7 @@ names are strings and compared case-insensitively."
     (process-send-string
      conn
      (concat (format "%s %s HTTP/1.1\r\n" method (or path (process-get transport :emcp-path)))
-             (format "Host: 127.0.0.1:%s\r\n" (process-contact transport :service))
+             (format "Host: 127.0.0.1:%s\r\n" (emcp-http--port server))
              (mapconcat (pcase-lambda (`(,name . ,value)) (format "%s: %s\r\n" name value))
                         all-headers "")
              (format "Content-Length: %d\r\n\r\n" (length payload))

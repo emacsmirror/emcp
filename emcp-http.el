@@ -26,7 +26,6 @@
 ;;; Code:
 
 (require 'http-server)
-(require 'url-parse)
 
 (require 'emcp-core)
 
@@ -69,6 +68,10 @@ LOG-LEVEL is the HTTP log level."
     (setf (emcp--server-transport server) transport)
     (process-put transport :emcp-path emcp-http-path)
     (emcp--log server nil (info "HTTP transport started"))))
+
+(defun emcp-http--port (server)
+  "Return the port that the HTTP transport of SERVER listens on."
+  (process-contact (emcp--server-transport server) :service))
 
 (defun emcp-http--stop-transport (server)
   "Shut down the HTTP transport of SERVER."
@@ -142,17 +145,7 @@ fails."
              (signal (car err) (cdr err))
            (funcall on-disconnect err)))))))
 
-(defun emcp-http--origin-allowed-p (origin)
-  "Return non-nil if a request with Origin header ORIGIN may access the server.
 
-Only requests without an Origin header or with a local http(s) origin
-are allowed, as the MCP specification requires to prevent DNS rebinding
-attacks."
-  (or (not origin)
-      (let ((url (url-generic-parse-url origin)))
-        (and (member (url-type url) '("http" "https"))
-             ;; The parser keeps the brackets of IPv6 hosts and downcases hosts
-             (member (url-host url) '("localhost" "127.0.0.1" "[::1]"))))))
 
 (defun emcp-http--decode-header-value (value)
   "Decode the header VALUE, which may use the base64 sentinel encoding.
@@ -380,9 +373,11 @@ mismatch."
              (headers (plist-get http-request :headers))
              (origin (alist-get 'Origin headers))
              (body (or (plist-get http-request :body) ""))))
-     ;; Block requests with unexpected Origin headers to prevent DNS
-     ;; rebinding attacks
-     ((not (emcp-http--origin-allowed-p origin))
+     ;; Only browsers send Origin headers, and EMCP serves no web
+     ;; pages that could legitimately use it.  Blocking all of them
+     ;; prevents DNS rebinding attacks, as the spec requires, and
+     ;; requests from web pages of other local servers.
+     (origin
       (forbidden-origin origin))
      ;; Block all requests to unexpected paths
      ((not (equal path (process-get (emcp--server-transport server) :emcp-path)))

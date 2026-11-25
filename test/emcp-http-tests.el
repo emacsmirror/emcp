@@ -58,19 +58,11 @@ with keyword arguments for `emcp-test-http-request'."
     :path "/not-mcp"
     (should (= (plist-get response :status) 404))))
 
-(ert-deftest emcp-tests-http-origin-allowed ()
-  (emcp-test-with-http-server server (emcp--server-build)
-    (dolist (origin '(nil "http://localhost:1234" "http://127.0.0.1" "http://[::1]:8080"))
-      (ert-info ((format "Origin: %s" origin))
-        (emcp-test-with-http-connection conn server
-          (let ((response (emcp-test-http-request
-                           conn 'POST (emcp-test-make-request "tools/list")
-                           :headers (and origin `(("Origin" . ,origin))))))
-            (should (= (plist-get response :status) 200))))))))
-
 (ert-deftest emcp-tests-http-origin-forbidden ()
+  "Requests with any Origin are forbidden, even one of the server itself."
   (emcp-test-with-http-server server (emcp--server-build)
-    (dolist (origin '("http://evil.example" "null"))
+    (dolist (origin `("http://evil.example" "null" "http://localhost:1234"
+                      ,(format "http://127.0.0.1:%d" (emcp-http--port server))))
       (dolist (method '(POST GET DELETE))
         (ert-info ((format "%s with Origin: %s" method origin))
           (emcp-test-with-http-connection conn server
