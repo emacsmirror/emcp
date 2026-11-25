@@ -1,7 +1,7 @@
 EMACS ?= emacs
 
 EL_FILES = emcp-uri.el emcp-core.el emcp-confirm.el emcp-http.el \
-  emcp-info.el emcp-resources.el \
+  emcp-info.el \
   emcp-screenshot.el \
   emcp-server-manager.el \
   emcp-tools.el emcp-tools-eval.el emcp-tools-send-keys.el \

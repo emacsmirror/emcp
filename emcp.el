@@ -40,7 +40,7 @@
 
 ;;; Public interface
 
-(require 'emcp-resources)
+(require 'emcp-info)
 (require 'emcp-screenshot)
 (require 'emcp-server-manager)
 (require 'emcp-tools)

@@ -28,12 +28,9 @@
 (require 'cl-lib)
 (require 'elisp-refs)
 (require 'find-func)
-(require 'info)
 (require 'lisp-mnt)
-(require 'url-util)
 
 (require 'emcp-core)
-(require 'emcp-info)
 
 (emcp-deftool emcp-tools-apropos
     ((pattern "Regular expression to search for")
@@ -355,75 +352,6 @@ marker is appended."
           `((content . [((type . "text")
                          (text . ,(format "No documentation found for %s."
                                           symbol)))])))))))
-
-(defun emcp-tools--info-search-manuals (pattern manuals &optional on-manual)
-  "Search the indices of MANUALS for PATTERN.
-
-Return a list of (MANUAL ENTRY NODE) triples.  Skip manuals that cannot
-be read.  After each manual, call ON-MANUAL, if non-nil, with the number
-of manuals searched so far and the name of the manual."
-  ;; Index entry format: "* ENTRY:  NODE." - same pattern as Info-apropos-matches
-  (let ((re (format "\n\\* +\\([^\n]*%s[^\n]*\\):[ \t]+\\([^\n]+\\)\\." pattern))
-        ;; Skip fontifying menus like `Info-apropos-matches' does,
-        ;; because it takes half of the time
-        (Info-fontify-maximum-menu-size nil)
-        matches)
-    (with-temp-buffer
-      (Info-mode)
-      (cl-loop
-       for manual in manuals
-       for searched from 1
-       do
-       (condition-case nil
-           ;; Resolve the file once, because looking it up in all Info
-           ;; directories for every node is slow
-           (let ((file (Info-find-file manual)))
-             (dolist (index-node (Info-index-nodes file))
-               (Info-find-node file index-node)
-               (goto-char (point-min))
-               (while (re-search-forward re nil t)
-                 (push (list manual (match-string 1) (match-string 2))
-                       matches))))
-         (error nil))
-       (when on-manual
-         (funcall on-manual searched manual))))
-    (nreverse matches)))
-
-(emcp-deftool emcp-tools-info-search
-    ((pattern "Regular expression to search for in Info indices")
-     (manual "Restrict search to this manual name, e.g. \"elisp\" or \"emacs\""
-             :default nil))
-  "Search Info manual indices for a regular expression."
-  :name "info-search"
-  :title "Search Info Manuals"
-  :annotations (:read-only t :open-world nil)
-  (let ((matches
-         ;; Search in temporary Info buffers instead of with
-         ;; `Info-apropos-matches', which shows the *info* buffer,
-         ;; writes to the echo area and pauses on broken manuals
-         (let* ((Info-history-list Info-history-list)
-                (inhibit-message t)
-                (manuals (if manual (list manual) (emcp-info--manuals))))
-           (emcp-tools--info-search-manuals
-            pattern manuals
-            (lambda (searched name)
-              (emcp-context-progress context searched (length manuals)
-                                     (format "Searched the %s manual" name)))))))
-    (if matches
-        `((content . ,(vconcat
-                       (mapcar
-                        (lambda (m)
-                          (pcase-let ((`(,man ,entry ,node) m))
-                            `((type . "resource_link")
-                              (uri . ,(format "info://%s/%s"
-                                              (url-hexify-string man)
-                                              (url-hexify-string node)))
-                              (name . ,(substring-no-properties entry))
-                              (description . ,(format "(%s)%s" man node))
-                              (mimeType . "text/plain"))))
-                        matches))))
-      `((content . [((type . "text")
-                     (text . "No matching entries found."))])))))
 
 ;;; Variables
 
