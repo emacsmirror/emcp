@@ -9,6 +9,7 @@ The format is based on [[https://keepachangelog.com/en/1.0.0/][Keep a Changelog]
 - The server instructions list a brief summary of the server's tools and resources to enhance agentic discovery in harnesses that only put the primitives' names into the context. This summary can be customized for ~emcp-deftool~ and ~emcp-defresource~ with a new ~:summary~ keyword, which defaults to the first sentence of the description.
 ** Changed
 - Callbacks to ~emcp-confirm~ no longer run in the confirmation buffer and the =eval= tool evaluates code in the window and buffer that were selected when the tool call arrived.
+- =eval= parse errors point to the line and column of the innermost unclosed parenthesis, unterminated string or invalid syntax.
 - A few tools have been renamed more descriptively to improve agent use: =apropos= is now =search-symbols= (~emcp-tools-search-symbols~), =find-definition= is now =get-source= (~emcp-tools-get-source~) and =info-search= is now =search-manuals= (~emcp-tools-search-manuals~).
 - The description of =eval= asks agents to keep results small and to avoid side effects on the user's session, and explains that a slow call may be waiting for approval.
 * 0.2.0 - 2026-11-25

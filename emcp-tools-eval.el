@@ -53,34 +53,78 @@ ask  open the confirmation buffer."
 
 ;;; Parsing
 
+(defun emcp-tools-eval--describe-position (pos)
+  "Describe POS in the current buffer for a parse error message.
+
+Return the line and column of POS followed by the text of its line and
+a caret under POS."
+  (save-excursion
+    (goto-char pos)
+    (format "line %d, column %d:\n%s\n%s^"
+            (line-number-at-pos)
+            (1+ (current-column))
+            (buffer-substring-no-properties (line-beginning-position)
+                                            (line-end-position))
+            ;; Keep tabs, so that the caret lines up under them
+            (replace-regexp-in-string
+             "[^\t]" " " (buffer-substring-no-properties
+                          (line-beginning-position) pos)))))
+
+(defun emcp-tools-eval--describe-incomplete ()
+  "Describe why the Lisp code in the current buffer is incomplete."
+  ;; The mode's `syntax-propertize-function' handles character literals
+  ;; such as ?\" and ?(
+  (delay-mode-hooks (emacs-lisp-mode))
+  (let ((ppss (syntax-ppss (point-max))))
+    (cond
+     ((nth 3 ppss)
+      (format "Unterminated string starting at %s"
+              (emcp-tools-eval--describe-position (nth 8 ppss))))
+     ((nth 1 ppss)
+      (format "%d unclosed parenthes%s, the innermost opens at %s"
+              (car ppss)
+              (if (= (car ppss) 1) "is" "es")
+              (emcp-tools-eval--describe-position (nth 1 ppss))))
+     (t "Incomplete input"))))
+
 (defun emcp-tools-eval--parse (code)
   "Parse CODE into a single canonical form.
 
 Returns the form on success, signals `emcp-tools-eval-parse-error' with
-a message on failure.  Multiple top-level forms are wrapped in (progn
-...)."
-  (let ((forms ()) (pos 0) (len (length code)))
-    (condition-case err
-        (cl-block done
-          (while (< pos len)
-            (when (string-match-p "\\`[[:space:]]*\\'" (substring code pos))
-              (cl-return-from done))
-            (pcase-let ((`(,form . ,new-pos) (read-from-string code pos)))
-              (push form forms)
-              (setq pos new-pos))))
-      (end-of-file
-       (signal 'emcp-tools-eval-parse-error
-               (list (format "Unbalanced or incomplete input: %s"
-                             (error-message-string err)))))
-      (invalid-read-syntax
-       (signal 'emcp-tools-eval-parse-error
-               (list (format "Invalid Lisp syntax: %s"
-                             (error-message-string err))))))
-    (pcase (nreverse forms)
-      ('()           (signal 'emcp-tools-eval-parse-error
-                             '("No forms in input")))
-      (`(,single)    single)
-      (forms         `(progn ,@forms)))))
+a message on failure.  The message points to the problem in CODE, so
+that agents do not need to count parentheses themselves.  Multiple
+top-level forms are wrapped in (progn ...)."
+  (with-temp-buffer
+    (with-syntax-table emacs-lisp-mode-syntax-table
+      (insert code)
+      (goto-char (point-min))
+      (let (forms)
+        (condition-case err
+            (while (progn (forward-comment (buffer-size))
+                          (not (eobp)))
+              (push (read (current-buffer)) forms))
+          (end-of-file
+           (signal 'emcp-tools-eval-parse-error
+                   (list (emcp-tools-eval--describe-incomplete))))
+          (invalid-read-syntax
+           (signal 'emcp-tools-eval-parse-error
+                   (list
+                    (pcase err
+                      ;; Reading from a buffer reports the line and the
+                      ;; display column after the offending character
+                      (`(,_ ,what ,line ,column)
+                       (goto-char (point-min))
+                       (forward-line (1- line))
+                       (move-to-column (max 0 (1- column)))
+                       (format "Invalid Lisp syntax \"%s\" at %s"
+                               what (emcp-tools-eval--describe-position (point))))
+                      (_ (format "Invalid Lisp syntax: %s"
+                                 (error-message-string err))))))))
+        (pcase (nreverse forms)
+          ('() (signal 'emcp-tools-eval-parse-error
+                       '("No forms in the code argument")))
+          (`(,single) single)
+          (forms `(progn ,@forms)))))))
 
 ;;; Authorization
 

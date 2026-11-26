@@ -42,6 +42,39 @@
   (should-error (emcp-tools-eval--parse "(unbalanced")
                 :type 'emcp-tools-eval-parse-error))
 
+(defun emcp-tests--parse-error (code)
+  "Return the message of the parse error for CODE."
+  (condition-case err
+      (progn (emcp-tools-eval--parse code) nil)
+    (emcp-tools-eval-parse-error (cadr err))))
+
+(ert-deftest emcp-tests-eval-parse-unclosed-paren ()
+  ;; Points to the innermost unclosed list
+  (let ((msg (emcp-tests--parse-error "(let ((x 1)\n  (foo x)")))
+    (should (string-search "2 unclosed parentheses" msg))
+    (should (string-search "line 1, column 6:\n(let ((x 1)\n     ^" msg))))
+
+(ert-deftest emcp-tests-eval-parse-unterminated-string ()
+  (let ((msg (emcp-tests--parse-error "(foo)\n(message \"hi)")))
+    (should (string-search "Unterminated string starting at line 2, column 10" msg))))
+
+(ert-deftest emcp-tests-eval-parse-invalid-syntax ()
+  (let ((msg (emcp-tests--parse-error "(foo))")))
+    (should (string-search "Invalid Lisp syntax \")\" at line 1, column 6:\n(foo))\n     ^"
+                           msg))))
+
+(ert-deftest emcp-tests-eval-parse-tabs-and-char-literals ()
+  ;; Columns are display columns and the caret lines up under tabs
+  (should (string-search "line 1, column 9:\n(foo)\t)\n     \t^"
+                         (emcp-tests--parse-error "(foo)\t)")))
+  ;; ?\" is a character, not the start of a string
+  (should (string-search "2 unclosed parentheses"
+                         (emcp-tests--parse-error "(list ?\\\" (foo"))))
+
+(ert-deftest emcp-tests-eval-parse-comments-only ()
+  (should (equal (emcp-tests--parse-error ";; just a comment\n")
+                 "No forms in the code argument")))
+
 (ert-deftest emcp-tests-eval-parse-empty ()
   (should-error (emcp-tools-eval--parse "   \n  ")
                 :type 'emcp-tools-eval-parse-error))
@@ -126,7 +159,7 @@
       (let* ((result (alist-get 'result response))
              (text (alist-get 'text (aref (alist-get 'content result) 0))))
         (should (eq (alist-get 'isError result) t))
-        (should (string-search "Unbalanced or incomplete input" text))))))
+        (should (string-search "1 unclosed parenthesis" text))))))
 
 (ert-deftest emcp-tests-eval-tool-runtime-error ()
   (let ((emcp-tools-eval-default-policy t))
