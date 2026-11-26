@@ -7,6 +7,7 @@ The format is based on [[https://keepachangelog.com/en/1.0.0/][Keep a Changelog]
 - Auto-complete uses ~completing-read~ to provide the same completion candidates via MCP as in the minibuffer, e.g. =flex= or fuzzy.
 - The =buffer://{+name}= resource template lets agents read any buffer, e.g. =buffer://*Messages*= or =buffer://*Warnings*=.
 - The server instructions list a brief summary of the server's tools and resources to enhance agentic discovery in harnesses that only put the primitives' names into the context. This summary can be customized for ~emcp-deftool~ and ~emcp-defresource~ with a new ~:summary~ keyword, which defaults to the first sentence of the description.
+- The server manager shows ~emcp-log-level~ and cycles it with =L=.
 ** Changed
 - Callbacks to ~emcp-confirm~ no longer run in the confirmation buffer and the =eval= tool evaluates code in the window and buffer that were selected when the tool call arrived.
 - =eval= truncates results to 10000 characters by default, so that agents do not fill their context by accident. Agents can change or lift the limit with =max_chars= at their own discretion.

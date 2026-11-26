@@ -142,6 +142,21 @@ recently are marked with an asterisk."
       (should (equal (emcp-tests--server-manager-active-mode 'beta "Send-keys")
                      "accept")))))
 
+(ert-deftest emcp-tests-server-manager-cycle-log-level ()
+  (let ((emcp-log-level 'warning))
+    (emcp-tests-with-server-manager '(alpha)
+      (emcp-tests--server-manager-press "L")
+      (should (eq emcp-log-level 'error))
+      (emcp-tests--server-manager-press "L")
+      (should (eq emcp-log-level 'trace))
+      (goto-char (point-min))
+      (search-forward "Log level:")
+      (let ((match (text-property-search-forward
+                    'font-lock-face 'emcp-server-manager-mode-active t)))
+        (should (equal (buffer-substring-no-properties (prop-match-beginning match)
+                                                       (prop-match-end match))
+                       "trace"))))))
+
 (ert-deftest emcp-tests-server-manager-kill-server ()
   (emcp-tests-with-server-manager '(alpha beta)
     (emcp-tests--server-manager-goto 'alpha)

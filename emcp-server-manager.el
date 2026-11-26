@@ -20,10 +20,10 @@
 ;;; Commentary:
 
 ;; A UI for managing all running EMCP servers.  Allows quick access to
-;; each server's log, cycling its eval and send-keys modes and
-;; stopping it.  It also shows how agents use each server: request
-;; statistics per method, per tool, prompt and resource and per
-;; client.
+;; each server's log, cycling the log level and each server's eval and
+;; send-keys modes and stopping it.  It also shows how agents use each
+;; server: request statistics per method, per tool, prompt and
+;; resource and per client.
 
 ;;; Code:
 
@@ -96,6 +96,7 @@ plain `face' property, so faces have to also be set under
   "e" #'emcp-server-manager-cycle-eval-mode
   "K" #'emcp-server-manager-cycle-send-keys-mode
   "l" #'emcp-server-manager-show-log
+  "L" #'emcp-server-manager-cycle-log-level
   "k" #'emcp-server-manager-kill-server)
 
 (define-derived-mode emcp-server-manager-mode magit-section-mode "EMCP-Servers"
@@ -118,10 +119,10 @@ one of `accept', `reject' or `ask'."
      ((null default-policy) 'reject)
      (t 'ask))))
 
-(defun emcp-server-manager--cycle (current)
-  "Return the next mode after CURRENT in `emcp-server-manager--modes'."
-  (or (cadr (memq current emcp-server-manager--modes))
-      (car emcp-server-manager--modes)))
+(defun emcp-server-manager--cycle (current values)
+  "Return the value after CURRENT in VALUES, wrapping around."
+  (or (cadr (memq current values))
+      (car values)))
 
 ;;; Rendering
 
@@ -135,18 +136,18 @@ one of `accept', `reject' or `ask'."
   "Return LABEL with a colon, padded to align the values of server lines."
   (format "%-16s" (concat label ":")))
 
-(defun emcp-server-manager--mode-line (label active command)
-  "Render LABEL: mode1 mode2 mode3 with ACTIVE highlighted plus a hint for COMMAND."
+(defun emcp-server-manager--choice-line (label values active command)
+  "Render LABEL: VALUES with ACTIVE highlighted plus a hint for COMMAND."
   (concat
    (emcp-server-manager--label label)
    (mapconcat
-    (lambda (mode)
+    (lambda (value)
       (emcp-server-manager--propertize
-       (symbol-name mode)
-       (if (eq mode active)
+       (symbol-name value)
+       (if (eq value active)
            'emcp-server-manager-mode-active
          'emcp-server-manager-mode-inactive)))
-    emcp-server-manager--modes
+    values
     " ")
    "   ("
    (emcp-server-manager--propertize (emcp-server-manager--key-hint command)
@@ -156,14 +157,16 @@ one of `accept', `reject' or `ask'."
 (defun emcp-server-manager--insert-mode-lines (server)
   "Insert the eval and send-keys mode lines of SERVER."
   (insert "  "
-          (emcp-server-manager--mode-line
+          (emcp-server-manager--choice-line
            "Eval"
+           emcp-server-manager--modes
            (emcp-server-manager--effective-mode
             server :emcp-tools-eval-mode emcp-tools-eval-default-policy)
            #'emcp-server-manager-cycle-eval-mode)
           "\n  "
-          (emcp-server-manager--mode-line
+          (emcp-server-manager--choice-line
            "Send-keys"
+           emcp-server-manager--modes
            (emcp-server-manager--effective-mode
             server :emcp-tools-send-keys-mode emcp-tools-send-keys-default-policy)
            #'emcp-server-manager-cycle-send-keys-mode)
@@ -300,7 +303,10 @@ asterisk."
     (erase-buffer)
     (magit-insert-section (emcp-root)
       (magit-insert-heading "EMCP servers")
-      (insert "\n")
+      (insert (emcp-server-manager--choice-line
+               "Log level" emcp-log-levels emcp-log-level
+               #'emcp-server-manager-cycle-log-level)
+              "\n\n")
       (if emcp--servers
           ;; Sort by name, so that servers keep their position when others start or stop
           (mapc #'emcp-server-manager--insert-server
@@ -361,7 +367,7 @@ LABEL is a string describing the mode for the user-facing message."
   (pcase-let* ((`(,profile . ,server) (emcp-server-manager--server-at-point))
                (current (emcp-server-manager--effective-mode
                          server key default-policy))
-               (next (emcp-server-manager--cycle current)))
+               (next (emcp-server-manager--cycle current emcp-server-manager--modes)))
     (setf (emcp--server-mode server key) next)
     (emcp-server-manager-refresh)
     (message "%s mode for %s: %s -> %s" label profile current next)))
@@ -377,6 +383,14 @@ LABEL is a string describing the mode for the user-facing message."
   (interactive)
   (emcp-server-manager--cycle-mode
    :emcp-tools-send-keys-mode emcp-tools-send-keys-default-policy "Send-keys"))
+
+(defun emcp-server-manager-cycle-log-level ()
+  "Cycle `emcp-log-level' for all servers."
+  (interactive)
+  (let ((current emcp-log-level))
+    (setq emcp-log-level (emcp-server-manager--cycle current emcp-log-levels))
+    (emcp-server-manager-refresh)
+    (message "Log level: %s -> %s" current emcp-log-level)))
 
 (defun emcp-server-manager-show-log ()
   "Open the log buffer of the server enclosing point."
@@ -403,9 +417,10 @@ LABEL is a string describing the mode for the user-facing message."
   "Pop up the EMCP server manager.
 
 Lists running EMCP servers, lets the user inspect and cycle each
-server's eval and send-keys mode in place, and gives quick access to
-each server's log buffer.  Each server also shows request statistics
-per method, per tool, prompt and resource and per client."
+server's eval and send-keys mode and the log level in place, and gives
+quick access to each server's log buffer.  Each server also shows
+request statistics per method, per tool, prompt and resource and per
+client."
   (interactive)
   (let ((buf (get-buffer-create emcp-server-manager-buffer-name)))
     (with-current-buffer buf
