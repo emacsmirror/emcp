@@ -151,6 +151,45 @@
         (should (equal text "```emacs-lisp\n2\n```"))
         (should (= emcp-tests--probe 1))))))
 
+;;; Context
+
+(ert-deftest emcp-tests-eval-user-window-skips-confirm-buffers ()
+  ;; A selected confirmation buffer's window is not the user's window
+  (save-window-excursion
+    (with-temp-buffer
+      (delete-other-windows)
+      (set-window-buffer (selected-window) (current-buffer))
+      (let ((origin (selected-window))
+            (other (split-window))
+            (confirm (generate-new-buffer "*EMCP confirm test*")))
+        (unwind-protect
+            (progn
+              (with-current-buffer confirm (emcp-confirm-mode))
+              (set-window-buffer other confirm)
+              (select-window other)
+              (should (eq (emcp-tools-eval--user-window) origin)))
+          (kill-buffer confirm))))))
+
+(ert-deftest emcp-tests-eval-runs-in-request-context ()
+  ;; The code runs in the window and buffer from when the request arrived,
+  ;; and the user's selection stays as it is
+  (let ((emcp-tests--probe nil))
+    (save-window-excursion
+      (with-temp-buffer
+        (delete-other-windows)
+        (set-window-buffer (selected-window) (current-buffer))
+        (let ((origin (selected-window))
+              (origin-buffer (current-buffer))
+              (other (split-window)))
+          (select-window other)
+          (with-temp-buffer
+            (set-window-buffer other (current-buffer))
+            (emcp-tools-eval--eval-form
+             '(setq emcp-tests--probe (list (selected-window) (current-buffer)))
+             origin origin-buffer #'ignore)
+            (should (equal emcp-tests--probe (list origin origin-buffer)))
+            (should (eq (selected-window) other))))))))
+
 ;;; Cancellation
 
 (ert-deftest emcp-tests-eval-tool-client-disconnect ()

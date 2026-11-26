@@ -83,6 +83,38 @@ Confirmation buffers that BODY leaves behind are killed afterwards."
       (should (equal calls '(yes-once)))
       (should-not (buffer-live-p buf)))))
 
+(ert-deftest emcp-tests-confirm-callback-runs-after-kill ()
+  ;; The callback must not act in the confirmation buffer
+  (emcp-tests-with-confirm-context context
+    (let* ((alive 'unknown)
+           (confirm nil)
+           (buf (emcp-confirm-prompt
+                 context
+                 :title "do thing"
+                 :body "thing"
+                 :groups '((:actions ((?y "Yes" :result yes-once))))
+                 :callback (lambda (_) (setq alive (buffer-live-p confirm))))))
+      (setq confirm buf)
+      (with-current-buffer buf (emcp-confirm--dispatch 'yes-once))
+      (should-not alive))))
+
+(ert-deftest emcp-tests-confirm-cancel-keeps-selection ()
+  ;; A cancellation by the client does not move the user's selection
+  (emcp-tests-with-confirm-context context
+    (save-window-excursion
+      (with-temp-buffer
+        (delete-other-windows)
+        (set-window-buffer (selected-window) (current-buffer))
+        (let* ((buf (emcp-confirm-prompt
+                     context :title "do thing" :body ""
+                     :on-dismiss 'no-once
+                     :groups '((:actions ((?y "Yes" :result yes-once))))
+                     :callback #'ignore))
+               (other (split-window)))
+          (select-window other)
+          (emcp-confirm--cancel buf 'cancel)
+          (should (eq (selected-window) other)))))))
+
 (ert-deftest emcp-tests-confirm-command-action-does-not-dismiss ()
   ;; A :command action runs the bound function with access to :data, without
   ;; dismissing the buffer or invoking the callback.

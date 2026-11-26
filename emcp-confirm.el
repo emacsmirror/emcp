@@ -75,8 +75,8 @@ delay has elapsed.  Set to nil or 0 to disable."
   "Plist of the buffer's pending request.
 
 Keys: :data DATA :callback CB :on-dismiss SYM.  Set to nil by
-`emcp-confirm--dispatch' before invoking the callback, so the
-buffer-local `kill-buffer-hook' is a no-op on the decision path.")
+`emcp-confirm--dispatch' before killing the buffer, so the buffer-local
+`kill-buffer-hook' does not mistake the killing as a dismissal.")
 
 (defvar-local emcp-confirm--ready-time nil
   "Time after which the confirm buffer accepts input.")
@@ -218,16 +218,19 @@ binding (and other special-mode defaults) remain reachable."
     map))
 
 (defun emcp-confirm--dispatch (result)
-  "Invoke the pending callback with RESULT and kill the buffer."
+  "Kill the confirmation buffer and invoke the pending callback with RESULT."
   (let* ((pending emcp-confirm--pending)
          (callback (plist-get pending :callback)))
     (unless pending
       (user-error "No pending confirmation request in this buffer"))
     ;; Clear pending first so the kill-buffer-hook is a no-op on this path.
     (setq emcp-confirm--pending nil)
-    (let ((buf (current-buffer)))
-      (funcall callback result)
-      (when (buffer-live-p buf) (kill-buffer buf)))))
+    ;; Deliver the confirmation result even if a kill hook fails
+    (unwind-protect
+        ;; Kill the buffer first so that we do not run callback in the
+        ;; confirmation buffer window
+        (kill-buffer (current-buffer))
+      (funcall callback result))))
 
 (defun emcp-confirm--on-kill ()
   "Buffer-local `kill-buffer-hook'.
@@ -408,6 +411,10 @@ CALLBACK is invoked exactly once with one of:
   - the ON-CANCEL value, if the client cancels the request of CONTEXT
     before any :result action runs.  The buffer is killed then.
     ON-CANCEL defaults to ON-DISMISS.
+
+CALLBACK runs after the buffer is killed.  Tools that act on Emacs
+should capture the context they need, e.g. the selected window, when the
+request arrives.
 
 Returns the buffer."
   (let ((buf (generate-new-buffer emcp-confirm-buffer-name)))

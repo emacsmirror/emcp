@@ -26,6 +26,7 @@
 
 (require 'cl-lib)
 (require 'pp)
+(require 'seq)
 (require 'subr-x)
 
 (require 'emcp-confirm)
@@ -185,10 +186,38 @@ accept/reject mode set and `default' if the decision comes from
       'mode
     'default))
 
-(defun emcp-tools-eval--eval-form (form send-result)
-  "Evaluate FORM and call SEND-RESULT with the MCP tool result alist."
+(defun emcp-tools-eval--user-window ()
+  "Return the window that the user works in.
+
+This is the selected window, or the window from which the minibuffer was
+entered.  Windows of confirmation buffers do not count, because the user
+only answers in them, so fall back to the most recently used other
+window then."
+  (cl-flet ((confirm-p (window)
+              (eq (buffer-local-value 'major-mode (window-buffer window))
+                  'emcp-confirm-mode)))
+    (let ((window (or (minibuffer-selected-window) (selected-window))))
+      (if (or (window-minibuffer-p window) (confirm-p window))
+          (or (car (sort (seq-remove #'confirm-p (window-list nil 'no-minibuf))
+                         :key #'window-use-time :reverse t))
+              window)
+        window))))
+
+(defun emcp-tools-eval--eval-form (form window buffer send-result)
+  "Evaluate FORM and call SEND-RESULT with the MCP tool result alist.
+
+FORM runs with WINDOW selected and BUFFER current, the user's window
+and its buffer when the request arrived.  Both only apply during the
+evaluation, so that the user's layout stays as it is.  If either is
+gone, fall back to the user's window and its buffer now."
   (condition-case err
-      (let* ((value (eval form t))
+      (let* ((value (with-selected-window (if (window-live-p window)
+                                              window
+                                            (emcp-tools-eval--user-window))
+                      (with-current-buffer (if (buffer-live-p buffer)
+                                               buffer
+                                             (window-buffer (selected-window)))
+                        (eval form t))))
              ;; Send strings as is to avoid double quoting and
              ;; escaping newlines etc. This simplifies the output for
              ;; the agent and is usually not a problem, because the
@@ -228,7 +257,9 @@ prin1-to-string.  Keep results small: return only the data you need,
 limit long text and use buffer-substring-no-properties to leave out text
 properties.
 
-The code runs in the user's live session:
+The code runs in the window and buffer that the user has selected at the
+time the tool call arrives with lexical-binding.  The user might be
+using Emacs while the code runs, so:
 - Do not change the user's windows, frames, themes or buffers
   unnecessarily.  Use temporary buffers and restore state with
   unwind-protect.
@@ -238,13 +269,16 @@ The code runs in the user's live session:
   a second, because that freezes the user's editor."
   :async t
   (condition-case err
-      (let* ((form (emcp-tools-eval--parse code))
+      (let* (;; The context of the request, before any confirmation
+             (window (emcp-tools-eval--user-window))
+             (buffer (window-buffer window))
+             (form (emcp-tools-eval--parse code))
              (decision (emcp-tools-eval--authorize server)))
         (cl-flet ((maybe-eval (accept reason)
                     (emcp--log server context
                       (info (emcp-tools-eval--format-log accept reason form)))
                     (if accept
-                        (emcp-tools-eval--eval-form form #'send-result)
+                        (emcp-tools-eval--eval-form form window buffer #'send-result)
                       (send-result
                        `((content . [((type . "text")
                                       (text . "User rejected evaluation."))])
