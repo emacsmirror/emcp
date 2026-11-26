@@ -481,6 +481,53 @@
 
 ;;; Completion
 
+(ert-deftest emcp-tests-complete-in-table-styles ()
+  "Values match with the completion styles of their category."
+  (let ((completion-styles '(basic))
+        (completion-category-overrides '((emcp-test (styles substring))))
+        (candidates '("Buffer Contents" "Minibuffer Contents" "Buttons")))
+    (should (equal (emcp-complete-in-table "Buf" candidates) '("Buffer Contents")))
+    (should (equal (emcp-complete-in-table "Contents" candidates :category 'emcp-test)
+                   '("Buffer Contents" "Minibuffer Contents")))))
+
+(defvar emcp-tests--history nil
+  "Minibuffer history for completion tests.")
+
+(ert-deftest emcp-tests-complete-in-table-sorting ()
+  "Matches sort by the metadata's sort function or else `completions-sort'.
+
+Styles such as flex install their sort function in the metadata."
+  (let ((completion-styles '(flex))
+        (completions-sort 'alphabetical)
+        (candidates '("aabxxc" "abc")))
+    ;; Flex ranks the closest match first, unlike alphabetical order
+    (should (equal (emcp-complete-in-table "abc" candidates) '("abc" "aabxxc")))
+    (let ((completion-styles '(basic)))
+      (should (equal (emcp-complete-in-table "a" '("ac" "ab" "aa"))
+                     '("aa" "ab" "ac")))
+      (let ((completions-sort 'historical)
+            (emcp-tests--history '("ac")))
+        (should (equal (emcp-complete-in-table "a" '("ac" "ab" "aa")
+                                               :history 'emcp-tests--history)
+                       '("ac" "aa" "ab")))))))
+
+(ert-deftest emcp-tests-complete-in-table-base ()
+  "Completions of tables with boundaries include the part before the boundary.
+
+History sorting matches the full values in the history."
+  (let* ((dir (file-name-as-directory (make-temp-file "emcp-complete" t)))
+         (completion-styles '(basic))
+         (completions-sort 'historical)
+         (emcp-tests--history (list (concat dir "x-foo.txt"))))
+    (unwind-protect
+        (progn
+          (make-empty-file (expand-file-name "x-bar.txt" dir))
+          (make-empty-file (expand-file-name "x-foo.txt" dir))
+          (should (equal (emcp-complete-in-table (concat dir "x-") #'completion-file-name-table
+                                                 :history 'emcp-tests--history)
+                         (list (concat dir "x-foo.txt") (concat dir "x-bar.txt")))))
+      (delete-directory dir t))))
+
 (ert-deftest emcp-tests-complete-resource-template ()
   "Template parameters complete with :complete, limited to 100 values.
 

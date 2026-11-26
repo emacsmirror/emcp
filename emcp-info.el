@@ -267,19 +267,14 @@ MANUAL is the current manual.  NAV is from
 (defun emcp-info--complete (param value arguments)
   "Complete the parameter PARAM of an info:// URI from VALUE.
 
-ARGUMENTS is an alist of the other parameters.  Values that start with
-VALUE come first, followed by those that only contain it, ignoring case."
-  (let* ((candidates (pcase param
-                       ('manual (emcp-info--manuals))
-                       ('node (when-let* ((manual (alist-get 'manual arguments)))
-                                (emcp-info--nodes manual)))))
-         (completion-ignore-case t)
-         (prefixed (all-completions value candidates)))
-    (append prefixed
-            (seq-filter (lambda (candidate)
-                          (and (string-search (downcase value) (downcase candidate))
-                               (not (member candidate prefixed))))
-                        candidates))))
+ARGUMENTS is an alist of the other parameters.  Complete manuals like
+`info-display-manual' and nodes like `Info-goto-node'."
+  (pcase param
+    ('manual (emcp-complete-in-table value (emcp-info--manuals)))
+    ('node (when-let* ((manual (alist-get 'manual arguments)))
+             (let ((completion-ignore-case t))
+               (emcp-complete-in-table value (emcp-info--nodes manual)
+                                       :history 'Info-minibuf-history))))))
 
 (emcp-defresource emcp-resource-info-node "info://{manual}/{node}"
   "Read a node from an Emacs Info manual."

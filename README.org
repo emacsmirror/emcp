@@ -312,7 +312,8 @@ Define your own prompts, resources and tools with the macros below, then add the
     "Review the contents of an Emacs buffer."
     :name "review-buffer"
     :complete (lambda (_arg value _arguments)
-                (all-completions value (mapcar #'buffer-name (buffer-list))))
+                (emcp-complete-in-table value (mapcar #'buffer-name (buffer-list))
+                                        :category 'buffer))
     (let* ((buf (or (and buffer (get-buffer buffer))
                     (current-buffer)))
            (text (with-current-buffer buf
@@ -343,7 +344,7 @@ Keyword options:
 - ~:title~ :: More descriptive title for humans.
 - ~:description~ :: Defaults to the docstring.
 - ~:async~ :: When non-nil, bind ~send-result~ and ~send-error~ in the body instead of using the return value.
-- ~:complete~ :: A function that offers [[#auto-complete][auto-completion]] for the arguments. It receives the argument symbol, the value typed so far and an alist of the other arguments that the client has already filled in, and returns a list of candidates, best first.
+- ~:complete~ :: A function that offers [[#auto-complete][auto-completion]] for the arguments. It receives the argument symbol, the value typed so far and an alist of the other arguments that the client has already filled in, and returns a list of candidates, best first. Use ~emcp-complete-in-table~ to compute candidates with ~completing-read~.
 
 ~server~ and ~context~ are bound in the body. ~context~ is the ~emcp-context~ of the request, whose fields include the client's =clientInfo=: ~(emcp-context-client-info context)~ returns it as a hash table, or nil if the client did not send it.
 
@@ -407,7 +408,7 @@ Keyword options:
 - ~:mime-type~ :: MIME type of the resource content.
 - ~:ttl-ms~ :: How many milliseconds clients may cache a read result. Defaults to 0.
 - ~:async~ :: When non-nil, bind ~send-result~ and ~send-error~ in the body instead of using the return value.
-- ~:complete~ :: A function that offers [[#auto-complete][auto-completion]] for the parameters of a resource template. It is called like the ~:complete~ function of [[#custom-prompts][prompts]], but with a parameter symbol instead of an argument symbol.
+- ~:complete~ :: A function that offers [[#auto-complete][auto-completion]] for the parameters of a resource template. It is called like the ~:complete~ function of [[#custom-prompts][prompts]], but with a parameter symbol instead of an argument symbol. Use ~emcp-complete-in-table~ to compute candidates with ~completing-read~.
 
 ** Tools
 :PROPERTIES:

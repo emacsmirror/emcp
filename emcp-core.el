@@ -1087,6 +1087,53 @@ produce an invalid-params response."
 (defconst emcp--max-completions 100
   "The maximum number of values in a completion/complete result.")
 
+(cl-defun emcp-complete-in-table (value collection &key category history)
+  "Return the completions of VALUE in COLLECTION like `completing-read'.
+
+COLLECTION is a completion table as for `completing-read'.  Match VALUE
+with `completion-styles' and the `completion-category-overrides' of
+CATEGORY (a symbol such as `buffer') and sort the matches with either
+the display-sort-function of the completion metadata or fall back to
+`completions-sort'.  HISTORY is a history variable as the HIST argument
+of `completing-read', which styles and `completions-sort' can use to
+rank recent values first.
+
+Use this in :complete functions to offer clients the same completions
+as Emacs."
+  (let* ((table (if category
+                    (lambda (string pred action)
+                      (if (eq action 'metadata)
+                          `(metadata (category . ,category))
+                        (complete-with-action action collection string pred)))
+                  collection))
+         (metadata (completion-metadata value table nil)))
+    ;; Some styles, e.g. fussy, keep buffer-local state per completion
+    ;; session.  A fresh buffer gives each request its own session.
+    (with-temp-buffer
+      (when history
+        (setq-local minibuffer-history-variable history))
+      (let ((all (completion-all-completions value table nil (length value) metadata)))
+        (when (consp all)
+          ;; ALL ends in the length of the base instead of nil,
+          ;; e.g. the directory for file name completions
+          (let* ((last (last all))
+                 (base (substring value 0 (or (cdr last) 0)))
+                 ;; History sorting strips BASE from the history entries
+                 (minibuffer-completion-base base)
+                 ;; Get the completion styles' sort function
+                 (sort-function (completion-metadata-get metadata 'display-sort-function)))
+            ;; Make ALL a proper list
+            (setcdr last nil)
+            (mapcar (lambda (match)
+                      (concat base (substring-no-properties match)))
+                    (if sort-function
+                        (funcall sort-function all)
+                      (pcase completions-sort
+                        ('nil all)
+                        ('alphabetical (minibuffer-sort-alphabetically all))
+                        ('historical (minibuffer-sort-by-history all))
+                        (_ (funcall completions-sort all)))))))))))
+
 (defun emcp--server-request--complete (server _context request send-response)
   "Complete an argument of a prompt or resource template on SERVER.
 

@@ -60,15 +60,14 @@
             (should (equal (alist-get 'data error) `((uri . ,uri))))))))))
 
 (ert-deftest emcp-tests-info-complete ()
-  "Manuals and the nodes of a manual complete, prefix matches first."
-  (should (equal (car (emcp-info--complete 'manual "eli" nil)) "elisp"))
-  (let ((nodes (emcp-info--complete 'node "buffer cont" '((manual . "elisp")))))
-    (should (equal (car nodes) "Buffer Contents")))
-  ;; Substring matches follow
-  (should (member "Buffer Contents"
-                  (emcp-info--complete 'node "contents" '((manual . "elisp")))))
-  ;; Nodes need a manual
-  (should-not (emcp-info--complete 'node "Top" nil)))
+  "Manuals and the nodes of a manual complete, ignoring case for nodes."
+  (let ((completion-styles '(basic))
+        (completion-ignore-case nil))
+    (should (member "elisp" (emcp-info--complete 'manual "eli" nil)))
+    (should (member "Buffer Contents"
+                    (emcp-info--complete 'node "buffer cont" '((manual . "elisp")))))
+    ;; Nodes need a manual
+    (should-not (emcp-info--complete 'node "Top" nil))))
 
 (ert-deftest emcp-tests-info-replace-xrefs ()
   ;; *note Node::
