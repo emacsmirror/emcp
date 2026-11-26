@@ -183,8 +183,10 @@ font-lock of its own) renders directly."
     (font-lock-ensure)
     (buffer-string)))
 
-(defun emcp-tools-eval--prompt (context form callback)
+(defun emcp-tools-eval--prompt (context form async callback)
   "Open the confirmation buffer for FORM in the tool call CONTEXT.
+
+ASYNC non-nil means that FORM ends the call later via `respond'.
 
 CALLBACK is invoked with a t or nil decision and its reason, `user' if
 the user picked an action or `cancel' if the client cancelled the
@@ -193,7 +195,7 @@ request."
          (code (emcp-tools-eval--fontify-elisp pretty)))
     (emcp-confirm-prompt
      context
-     :title "evaluate"
+     :title (if async "evaluate asynchronously" "evaluate")
      :body code
      :data (list :code code)
      :on-dismiss 'no-once
@@ -215,16 +217,18 @@ request."
 
 ;;; Decision logging
 
-(defun emcp-tools-eval--format-log (decision reason form)
+(defun emcp-tools-eval--format-log (decision reason form &optional async)
   "Format a single decision-log line.
 
 DECISION is t (accept) or nil (reject).  REASON is a symbol describing
 why this decision was made: `user', `mode', `default' or `cancel' if the
-client cancelled the request.  FORM is the form that was decided on."
+client cancelled the request.  FORM is the form that was decided on and
+ASYNC whether it is evaluated asynchronously."
   (let ((pp (string-trim (pp-to-string form))))
-    (format "eval %s %s %s"
+    (format "eval %s %s%s %s"
             (if decision "ACCEPT" "REJECT")
             (symbol-name reason)
+            (if async " async" "")
             (if (> (length pp) 80) (concat (substring pp 0 77) "...") pp))))
 
 ;;; The tool
@@ -341,7 +345,7 @@ TRUNCATED is as returned by `emcp-tools-eval--print'."
                  (format "to the first %d of %d characters" (length text) truncated)
                (format "after the first %d characters" (length text)))))))
 
-(defun emcp-tools-eval--eval-form (form window buffer max-chars send-result)
+(defun emcp-tools-eval--eval-form (form window buffer max-chars async send-result)
   "Evaluate FORM and call SEND-RESULT with the MCP tool result alist.
 
 FORM runs with WINDOW selected and BUFFER current, the user's window
@@ -349,24 +353,35 @@ and its buffer when the request arrived.  Both only apply during the
 evaluation, so that the user's layout stays as it is.  If either is
 gone, fall back to the user's window and its buffer now.
 
+If ASYNC is non-nil, the value of FORM is ignored.  Instead, FORM can
+call the local function `respond' with the result value at any time,
+e.g. from a timer.  Errors during the evaluation of FORM itself still
+end the call.
+
 The printed result is truncated to MAX-CHARS characters, nil or 0 means
 no limit."
   (cl-flet ((fail (text)
               (funcall send-result `((content . [((type . "text") (text . ,text))])
-                                     (isError . t)))))
+                                     (isError . t))))
+            (respond (value)
+              (pcase-let ((`(,text . ,truncated) (emcp-tools-eval--print value max-chars)))
+                (funcall send-result
+                         `((content . [((type . "text")
+                                        (text . ,(emcp-tools-eval--format-result
+                                                  text truncated)))]))))))
     (condition-case err
-        (pcase-let* ((value (with-selected-window (if (window-live-p window)
-                                                      window
-                                                    (emcp-tools-eval--user-window))
-                              (with-current-buffer (if (buffer-live-p buffer)
-                                                       buffer
-                                                     (window-buffer (selected-window)))
-                                (eval form t))))
-                     (`(,text . ,truncated) (emcp-tools-eval--print value max-chars)))
-          (funcall send-result
-                   `((content . [((type . "text")
-                                  (text . ,(emcp-tools-eval--format-result
-                                            text truncated)))]))))
+        (let ((value (with-selected-window (if (window-live-p window)
+                                               window
+                                             (emcp-tools-eval--user-window))
+                       (with-current-buffer (if (buffer-live-p buffer)
+                                                buffer
+                                              (window-buffer (selected-window)))
+                         (eval (if async
+                                   `(cl-flet ((respond ',#'respond)) ,form)
+                                 form)
+                               t)))))
+          (unless async
+            (respond value)))
       (quit (fail "Evaluation interrupted: the user pressed C-g."))
       (error
        (fail (format "Lisp error (%s): %s"
@@ -387,7 +402,9 @@ mode for eval.  The user can change the mode in `emcp-server-manager'.")
 (emcp-deftool emcp-tools-eval
     ((code "Multiple top-level forms are wrapped in an implicit `progn'.")
      (max_chars "Truncate the result after this many characters, 0 or less for no limit.  Defaults to 10000."
-                :type "integer" :default nil))
+                :type "integer" :default nil)
+     (async "If true, the code returns by calling (respond VALUE) asynchronously."
+            :type "boolean" :default nil))
   "Evaluate Emacs Lisp.
 
 To enhance the safety of letting an agent execute arbitrary code, every
@@ -419,7 +436,14 @@ using Emacs while the code runs, so:
 - Name every advice, hook function and timer that you add, and remove
   it when you are done.
 - Do not block with sleep-for, sit-for or busy loops for more than about
-  a second, because that freezes the user's editor."
+  a second, because that freezes the user's editor.  Wait with async
+  instead.
+
+With async true, the call ends when the code calls the local
+function (respond VALUE) to return VALUE, e.g. from a timer, process
+sentinel or hook.  Errors in such callbacks do not reach you, so catch
+them and pass them to respond.  If respond is never called, the call
+continues until the client times out."
   :async t
   (condition-case err
       (let* ((max-chars (if max_chars
@@ -432,17 +456,17 @@ using Emacs while the code runs, so:
              (decision (emcp-tools-eval--authorize server)))
         (cl-flet ((maybe-eval (accept reason)
                     (emcp--log server context
-                      (info (emcp-tools-eval--format-log accept reason form)))
+                      (info (emcp-tools-eval--format-log accept reason form async)))
                     (if accept
                         (emcp-tools-eval--eval-form
-                         form window buffer max-chars #'send-result)
+                         form window buffer max-chars async #'send-result)
                       (send-result
                        `((content . [((type . "text")
                                       (text . ,(emcp-tools-eval--rejection-message
                                                 reason)))])
                          (isError . t))))))
           (if (eq decision 'ask)
-              (emcp-tools-eval--prompt context form #'maybe-eval)
+              (emcp-tools-eval--prompt context form async #'maybe-eval)
             (maybe-eval decision (emcp-tools-eval--decision-source server)))))
     (emcp-tools-eval-parse-error
      (emcp--log server context

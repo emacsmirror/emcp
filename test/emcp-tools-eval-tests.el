@@ -217,6 +217,30 @@
     (should (equal (emcp-tests--eval-text '((code . "(make-string 10 ?a)") (max_chars . -1)))
                    "```emacs-lisp\naaaaaaaaaa\n```"))))
 
+;;; Async
+
+(ert-deftest emcp-tests-eval-tool-async ()
+  ;; The call ends with the value passed to respond, even from a timer
+  (should (equal (emcp-tests--eval-text
+                  '((code . "(run-at-time 0.01 nil (lambda () (respond (list 1 2)))) 'ignored")
+                    (async . t)))
+                 "```emacs-lisp\n(1 2)\n```"))
+  ;; Only the first call of respond counts
+  (should (equal (emcp-tests--eval-text
+                  '((code . "(respond \"first\") (respond \"second\")") (async . t)))
+                 "```emacs-lisp\nfirst\n```"))
+  ;; max_chars applies to the response
+  (should (string-prefix-p "```emacs-lisp\naaa\n```\n[Truncated"
+                           (emcp-tests--eval-text
+                            '((code . "(respond (make-string 10 ?a))")
+                              (async . t) (max_chars . 3)))))
+  ;; Errors before respond still end the call
+  (should (equal (emcp-tests--eval-text '((code . "(car 1)") (async . t)))
+                 "Lisp error (wrong-type-argument): Wrong type argument: listp, 1"))
+  ;; respond does not exist in synchronous calls
+  (should (string-prefix-p "Lisp error (void-function)"
+                           (emcp-tests--eval-text '((code . "(respond 1)"))))))
+
 ;;; Printing
 
 (cl-defstruct emcp-tests--point x y)
@@ -317,7 +341,7 @@
             (set-window-buffer other (current-buffer))
             (emcp-tools-eval--eval-form
              '(setq emcp-tests--probe (list (selected-window) (current-buffer)))
-             origin origin-buffer nil #'ignore)
+             origin origin-buffer nil nil #'ignore)
             (should (equal emcp-tests--probe (list origin origin-buffer)))
             (should (eq (selected-window) other))))))))
 

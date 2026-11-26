@@ -657,7 +657,7 @@ Parameters:
 - =symbol= (string) :: Name of the symbol to describe.
 - =kind= (string, optional) :: Restrict to a kind of definition ("any", "function", "command", "macro", "variable", "custom", "face", "feature" or "widget").
 
-*** =eval= [[./emcp-tools-eval.el::385][~emcp-tools-eval~]]
+*** =eval= [[./emcp-tools-eval.el::402][~emcp-tools-eval~]]
 :PROPERTIES:
 :CUSTOM_ID: tool-eval
 :END:
@@ -671,6 +671,7 @@ an accept or reject mode for the whole server.
 Parameters:
 - =code= (string) :: Multiple top-level forms are wrapped in an implicit `progn'.
 - =max_chars= (integer, optional) :: Truncate the result after this many characters, 0 or less for no limit.  Defaults to 10000.
+- =async= (boolean, optional) :: If true, the code returns by calling (respond VALUE) asynchronously.
 
 *** =find-references= [[./emcp-tools.el::277][~emcp-tools-find-references~]]
 :PROPERTIES:
