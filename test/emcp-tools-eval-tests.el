@@ -195,6 +195,45 @@
                                                                (alist-get 'result response))
                                                     0)))))))
 
+;;; Printing
+
+(cl-defstruct emcp-tests--point x y)
+
+(defun emcp-tests--print (value)
+  "Return VALUE as printed by the eval tool."
+  (emcp-tools-eval--print value))
+
+(ert-deftest emcp-tests-eval-print ()
+  (should (equal (emcp-tests--print "plain") "plain"))
+  ;; Text properties are dropped, unless the agent prints them itself
+  (should (equal (emcp-tests--print (propertize "ab" 'face 'bold)) "ab"))
+  (should (equal (emcp-tests--print (list (propertize "ab" 'face 'bold)))
+                 "(\"ab\")"))
+  (should (equal (emcp-tests--print (prin1-to-string (propertize "ab" 'face 'bold)))
+                 "#(\"ab\" 0 2 (face bold))"))
+  (should (equal (emcp-tests--print (make-emcp-tests--point :x 1 :y 2))
+                 "#s(emcp-tests--point :x 1 :y 2)"))
+  (should (string-prefix-p "#f(compiled-function (x)"
+                           (emcp-tests--print (byte-compile (lambda (x) (1+ x))))))
+  (let ((table (make-hash-table :test #'equal)))
+    (puthash "k" '(1 2) table)
+    (should (equal (emcp-tests--print (list table))
+                   "(#s(hash-table test equal data (\"k\" (1 2))))")))
+  ;; Cycles and shared structure are labelled, also inside hash tables
+  (let ((cycle (list 1 2))
+        (table (make-hash-table)))
+    (setcdr (cdr cycle) cycle)
+    (puthash 'k cycle table)
+    (should (equal (emcp-tests--print cycle) "#1=(1 2 . #1#)"))
+    (should (equal (emcp-tests--print table)
+                   "#s(hash-table test eql data (k #1=(1 2 . #1#)))")))
+  (let ((shared (list 1 2)))
+    (should (equal (emcp-tests--print (list shared shared)) "(#1=(1 2) #1#)")))
+  (let ((table (make-hash-table)))
+    (puthash 'self table table)
+    (should (equal (emcp-tests--print table) "#1=#s(hash-table test eql data (self #1#))")))
+  (should (equal (emcp-tests--print '("a\nb\rc")) "(\"a\\nb\\15c\")")))
+
 (defvar emcp-tests--probe nil
   "Scratch variable used by the eval tool's `progn'-wrap test.")
 

@@ -12,6 +12,7 @@ The format is based on [[https://keepachangelog.com/en/1.0.0/][Keep a Changelog]
 - =eval= parse errors point to the line and column of the innermost unclosed parenthesis, unterminated string or invalid syntax.
 - Agents now get more detailed error messages from =eval= tool calls, e.g. the exact Lisp error or a note if the user cancelled with =C-g=.
 - Rejected =eval= tool calls now tell the agent why the code evaluation was rejected.
+- =eval= prints results with a modified ~cl-prin1~ that drops text properties, which are noise most of the time, and more informative representations of functions =#f(...)=, structs =...=, and hash tables =...=. It also labels shared and circular structure like =#1=(a . #1#)= and escapes control characters. Agents are instructed to return =(prin1-to-string VALUE)= to see raw values.
 - A few tools have been renamed more descriptively to improve agent use: =apropos= is now =search-symbols= (~emcp-tools-search-symbols~), =find-definition= is now =get-source= (~emcp-tools-get-source~) and =info-search= is now =search-manuals= (~emcp-tools-search-manuals~).
 - The description of =eval= asks agents to keep results small and to avoid side effects on the user's session, and explains that a slow call may be waiting for approval.
 * 0.2.0 - 2026-11-25

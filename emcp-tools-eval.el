@@ -25,6 +25,7 @@
 ;;; Code:
 
 (require 'cl-lib)
+(require 'cl-print)
 (require 'pp)
 (require 'seq)
 (require 'subr-x)
@@ -247,6 +248,60 @@ window then."
               window)
         window))))
 
+(defvar emcp-tools-eval--printing nil
+  "Non-nil while the eval tool prints a result.
+
+The `cl-print-object' methods below only apply while this is t.")
+
+(cl-defmethod cl-print-object ((object hash-table) stream
+                               &context (emcp-tools-eval--printing (eql t)))
+  "Print hash table OBJECT with its contents to STREAM.
+
+`cl-print' elides hash tables, but agents often need their contents.
+Only applies while EMCP-TOOLS-EVAL--PRINTING is t."
+  (princ (format "#s(hash-table test %s data (" (hash-table-test object)) stream)
+  (let ((first t))
+    (maphash (lambda (key value)
+               (if first (setq first nil) (princ " " stream))
+               (cl-print-object key stream)
+               (princ " " stream)
+               (cl-print-object value stream))
+             object))
+  (princ "))" stream))
+
+(cl-defmethod cl-print-object ((object string) stream
+                               &context (emcp-tools-eval--printing (eql t)))
+  "Print string OBJECT to STREAM without text properties.
+
+Text properties mostly bury the text, e.g. fontification.  Only applies
+while EMCP-TOOLS-EVAL--PRINTING is t."
+  (cl-call-next-method (substring-no-properties object) stream))
+
+(defun emcp-tools-eval--print (value)
+  "Print VALUE for the agent.
+
+Strings are returned as is to avoid double quoting and escaping
+newlines etc.  This simplifies the output for the agent and is usually
+not a problem, because the agent wrote the code, so they know which type
+of value to expect.  It also lets the agent print a value in any way
+they like.
+
+Other values are printed with `cl-prin1' like in backtraces, which
+shows functions as #f(...) instead of byte-code and structs with their
+slot names.
+
+Text properties are dropped everywhere, because they mostly bury the
+text, e.g. fontification in buffer contents."
+  (if (stringp value)
+      (substring-no-properties value)
+    (let ((emcp-tools-eval--printing t)
+          ;; Also avoids cl-print's quadratic cycle check on long lists
+          (print-circle t)
+          (print-escape-control-characters t)
+          (print-escape-newlines t))
+      ;; Drop the buttons of ellipses
+      (substring-no-properties (cl-prin1-to-string value)))))
+
 (defun emcp-tools-eval--eval-form (form window buffer send-result)
   "Evaluate FORM and call SEND-RESULT with the MCP tool result alist.
 
@@ -265,12 +320,7 @@ gone, fall back to the user's window and its buffer now."
                                                  buffer
                                                (window-buffer (selected-window)))
                           (eval form t))))
-               ;; Send strings as is to avoid double quoting and
-               ;; escaping newlines etc. This simplifies the output for
-               ;; the agent and is usually not a problem, because the
-               ;; agent wrote the code, so they know which type of value
-               ;; to expect.
-               (printed (if (stringp value) value (prin1-to-string value))))
+               (printed (emcp-tools-eval--print value)))
           (funcall send-result
                    `((content . [((type . "text")
                                   (text . ,(format "```emacs-lisp\n%s\n```" printed)))]))))
@@ -310,10 +360,11 @@ The call then waits until the user accepts or rejects the code, so a
 slow or timed-out call may mean that the user has not answered yet
 rather than that Emacs hangs.
 
-Strings are returned as they are, other values are printed with
-prin1-to-string.  Keep results small: return only the data you need,
-limit long text and use buffer-substring-no-properties to leave out text
-properties.
+A string value is returned verbatim, without quotes or escapes.  Other
+values are printed with a modified cl-prin1 for better printing of
+functions, structs and hash tables.  Text properties are dropped from all
+strings.  To see them or other elided information, return a string such
+as (prin1-to-string VALUE).
 
 The code runs in the window and buffer that the user has selected at the
 time the tool call arrives with lexical-binding.  The user might be
