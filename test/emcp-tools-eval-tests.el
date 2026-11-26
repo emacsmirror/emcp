@@ -170,6 +170,31 @@
         (let ((text (alist-get 'text (aref (alist-get 'content result) 0))))
           (should (string-match-p "boom" text)))))))
 
+(ert-deftest emcp-tests-eval-tool-lisp-error-names-condition ()
+  (let ((emcp-tools-eval-default-policy t))
+    (emcp-test-with-tool-response response 'emcp-tools-eval
+                                  '((code . "(emcp-tests--no-such-function)"))
+      (let ((text (alist-get 'text (aref (alist-get 'content
+                                                    (alist-get 'result response)) 0))))
+        (should (string-prefix-p "Lisp error (void-function): " text))))))
+
+(ert-deftest emcp-tests-eval-tool-quit ()
+  ;; C-g during the evaluation still answers the request
+  (let ((emcp-tools-eval-default-policy t))
+    (emcp-test-with-tool-response response 'emcp-tools-eval
+                                  '((code . "(signal 'quit nil)"))
+      (let ((result (alist-get 'result response)))
+        (should (eq (alist-get 'isError result) t))
+        (should (string-search "C-g" (alist-get 'text (aref (alist-get 'content result) 0))))))))
+
+(ert-deftest emcp-tests-eval-tool-rejection-reasons ()
+  (let ((emcp-tools-eval-default-policy nil))
+    (emcp-test-with-tool-response response 'emcp-tools-eval '((code . "1"))
+      (should (string-search "emcp-tools-eval-default-policy"
+                             (alist-get 'text (aref (alist-get 'content
+                                                               (alist-get 'result response))
+                                                    0)))))))
+
 (defvar emcp-tests--probe nil
   "Scratch variable used by the eval tool's `progn'-wrap test.")
 

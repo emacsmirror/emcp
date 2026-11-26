@@ -254,29 +254,43 @@ FORM runs with WINDOW selected and BUFFER current, the user's window
 and its buffer when the request arrived.  Both only apply during the
 evaluation, so that the user's layout stays as it is.  If either is
 gone, fall back to the user's window and its buffer now."
-  (condition-case err
-      (let* ((value (with-selected-window (if (window-live-p window)
-                                              window
-                                            (emcp-tools-eval--user-window))
-                      (with-current-buffer (if (buffer-live-p buffer)
-                                               buffer
-                                             (window-buffer (selected-window)))
-                        (eval form t))))
-             ;; Send strings as is to avoid double quoting and
-             ;; escaping newlines etc. This simplifies the output for
-             ;; the agent and is usually not a problem, because the
-             ;; agent wrote the code, so they know which type of value
-             ;; to expect.
-             (printed (if (stringp value) value (prin1-to-string value))))
-        (funcall send-result
-                 `((content . [((type . "text")
-                                (text . ,(format "```emacs-lisp\n%s\n```" printed)))]))))
-    (error
-     (funcall send-result
-              `((content . [((type . "text")
-                             (text . ,(format "Error: %s"
-                                              (error-message-string err))))])
-                (isError . t))))))
+  (cl-flet ((fail (text)
+              (funcall send-result `((content . [((type . "text") (text . ,text))])
+                                     (isError . t)))))
+    (condition-case err
+        (let* ((value (with-selected-window (if (window-live-p window)
+                                                window
+                                              (emcp-tools-eval--user-window))
+                        (with-current-buffer (if (buffer-live-p buffer)
+                                                 buffer
+                                               (window-buffer (selected-window)))
+                          (eval form t))))
+               ;; Send strings as is to avoid double quoting and
+               ;; escaping newlines etc. This simplifies the output for
+               ;; the agent and is usually not a problem, because the
+               ;; agent wrote the code, so they know which type of value
+               ;; to expect.
+               (printed (if (stringp value) value (prin1-to-string value))))
+          (funcall send-result
+                   `((content . [((type . "text")
+                                  (text . ,(format "```emacs-lisp\n%s\n```" printed)))]))))
+      (quit (fail "Evaluation interrupted: the user pressed C-g."))
+      (error
+       (fail (format "Lisp error (%s): %s"
+                     (car err) (error-message-string err)))))))
+
+(defun emcp-tools-eval--rejection-message (reason)
+  "Explain to the agent why an eval call was rejected for REASON.
+
+REASON is one of the reasons of `emcp-tools-eval--format-log'."
+  (pcase reason
+    ('user "The user rejected the evaluation.")
+    ('mode "Rejected without asking the user, because the server is in reject \
+mode for eval.  The user can change the mode in `emcp-server-manager'.")
+    ('default "Rejected without asking the user, because \
+`emcp-tools-eval-default-policy' rejects all evaluations.")
+    ('cancel "The request was cancelled before the user decided.")))
+
 
 (emcp-deftool emcp-tools-eval
     ((code "Multiple top-level forms are wrapped in an implicit `progn'."))
@@ -325,7 +339,8 @@ using Emacs while the code runs, so:
                         (emcp-tools-eval--eval-form form window buffer #'send-result)
                       (send-result
                        `((content . [((type . "text")
-                                      (text . "User rejected evaluation."))])
+                                      (text . ,(emcp-tools-eval--rejection-message
+                                                reason)))])
                          (isError . t))))))
           (if (eq decision 'ask)
               (emcp-tools-eval--prompt context form #'maybe-eval)

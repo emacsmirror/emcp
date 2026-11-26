@@ -10,6 +10,8 @@ The format is based on [[https://keepachangelog.com/en/1.0.0/][Keep a Changelog]
 ** Changed
 - Callbacks to ~emcp-confirm~ no longer run in the confirmation buffer and the =eval= tool evaluates code in the window and buffer that were selected when the tool call arrived.
 - =eval= parse errors point to the line and column of the innermost unclosed parenthesis, unterminated string or invalid syntax.
+- Agents now get more detailed error messages from =eval= tool calls, e.g. the exact Lisp error or a note if the user cancelled with =C-g=.
+- Rejected =eval= tool calls now tell the agent why the code evaluation was rejected.
 - A few tools have been renamed more descriptively to improve agent use: =apropos= is now =search-symbols= (~emcp-tools-search-symbols~), =find-definition= is now =get-source= (~emcp-tools-get-source~) and =info-search= is now =search-manuals= (~emcp-tools-search-manuals~).
 - The description of =eval= asks agents to keep results small and to avoid side effects on the user's session, and explains that a slow call may be waiting for approval.
 * 0.2.0 - 2026-11-25
