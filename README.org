@@ -101,9 +101,9 @@ EMCP provides auto-completion candidates for clients that support that via MCP. 
 
 ** Progress
 
-Tools that take a while report their progress to clients that support it. For example, =info-search= reports each manual it has searched, and =eval= and =send-keys= report when they are waiting for your confirmation in Emacs.
+Tools that take a while report their progress to clients that support it. For example, =search-manuals= reports each manual it has searched, and =eval= and =send-keys= report when they are waiting for your confirmation in Emacs.
 
-#+caption: Claude Code shows the progress of =info-search= through all Info manuals
+#+caption: Claude Code shows the progress of =search-manuals= through all Info manuals
 #+attr_html: :width 640
 [[./media/progress.webp]]
 
@@ -126,7 +126,7 @@ Profiles let you mix and match abilities for different agents, so that you can c
                                        my-prompt)
                              :resources (emcp-resource-info-node
                                          my-resource)
-                             :tools (emcp-tools-apropos
+                             :tools (emcp-tools-search-symbols
                                      my-own-tool))))
 #+end_src
 
@@ -250,11 +250,11 @@ Resources:
 - [[#resource-info-node][=info://{manual}/{node}=]]
 
 Tools:
-- [[#tool-apropos][=apropos=]]
+- [[#tool-search-symbols][=search-symbols=]]
 - [[#tool-describe][=describe=]]
-- [[#tool-find-definition][=find-definition=]]
+- [[#tool-get-source][=get-source=]]
 - [[#tool-find-references][=find-references=]]
-- [[#tool-info-search][=info-search=]]
+- [[#tool-search-manuals][=search-manuals=]]
 
 ** =develop=
 :PROPERTIES:
@@ -520,7 +520,7 @@ If the client cancels an asynchronous request by closing the connection, ~send-r
 #+end_src
 
 # begin:prompts
-*** =/screenshot= [[./emcp-screenshot.el::166][~emcp-prompt-screenshot~]]
+*** =/screenshot= [[./emcp-screenshot.el::167][~emcp-prompt-screenshot~]]
 :PROPERTIES:
 :CUSTOM_ID: prompt-screenshot
 :END:
@@ -584,7 +584,7 @@ Share screenshots of all visible Emacs frames.
 Read the text of a buffer.
 - MIME type :: =text/plain=
 
-*** =info://{manual}/{node}= [[./emcp-info.el::279][~emcp-resource-info-node~]]
+*** =info://{manual}/{node}= [[./emcp-info.el::281][~emcp-resource-info-node~]]
 :PROPERTIES:
 :CUSTOM_ID: resource-info-node
 :END:
@@ -646,18 +646,7 @@ Read a node from an Emacs Info manual.
 #+end_src
 
 # begin:tools
-*** =apropos= [[./emcp-tools.el::35][~emcp-tools-apropos~]]
-:PROPERTIES:
-:CUSTOM_ID: tool-apropos
-:END:
-
-Search for Emacs symbols matching a regular expression.
-
-Parameters:
-- =pattern= (string) :: Regular expression to search for
-- =kind= (string, optional) :: Restrict results to a kind of symbol ("any", "function", "command", "macro", "variable", "custom", "face", "feature" or "widget")
-
-*** =describe= [[./emcp-tools.el::318][~emcp-tools-describe~]]
+*** =describe= [[./emcp-tools.el::326][~emcp-tools-describe~]]
 :PROPERTIES:
 :CUSTOM_ID: tool-describe
 :END:
@@ -682,18 +671,7 @@ an accept or reject mode for the whole server.
 Parameters:
 - =code= (string) :: Multiple top-level forms are wrapped in an implicit `progn'.
 
-*** =find-definition= [[./emcp-tools.el::153][~emcp-tools-find-definition~]]
-:PROPERTIES:
-:CUSTOM_ID: tool-find-definition
-:END:
-
-Find the source definition of an Emacs symbol.
-
-Parameters:
-- =symbol= (string) :: Name of the symbol to look up.
-- =kind= (string, optional) :: Restrict to a kind of definition ("any", "function", "command", "macro", "variable", "custom", "face", "feature" or "widget").
-
-*** =find-references= [[./emcp-tools.el::270][~emcp-tools-find-references~]]
+*** =find-references= [[./emcp-tools.el::277][~emcp-tools-find-references~]]
 :PROPERTIES:
 :CUSTOM_ID: tool-find-references
 :END:
@@ -704,7 +682,18 @@ Parameters:
 - =symbol= (string) :: Name of the symbol to look up.
 - =kind= (string, optional) :: Restrict to a kind of reference ("any", "function", "command", "macro", "variable", "custom", "face", "feature" or "widget").
 
-*** =get-variable= [[./emcp-tools.el::358][~emcp-tools-get-variable~]]
+*** =get-source= [[./emcp-tools.el::156][~emcp-tools-get-source~]]
+:PROPERTIES:
+:CUSTOM_ID: tool-get-source
+:END:
+
+Return the source code of the definition of an Emacs symbol.
+
+Parameters:
+- =symbol= (string) :: Name of the symbol to look up.
+- =kind= (string, optional) :: Restrict to a kind of definition ("any", "function", "command", "macro", "variable", "custom", "face", "feature" or "widget").
+
+*** =get-variable= [[./emcp-tools.el::367][~emcp-tools-get-variable~]]
 :PROPERTIES:
 :CUSTOM_ID: tool-get-variable
 :END:
@@ -718,9 +707,16 @@ variables.
 Parameters:
 - =name= (string) :: Symbol
 
-*** =info-search= [[./emcp-info.el::102][~emcp-tools-info-search~]]
+*** =screenshot= [[./emcp-screenshot.el::144][~emcp-tools-screenshot~]]
 :PROPERTIES:
-:CUSTOM_ID: tool-info-search
+:CUSTOM_ID: tool-screenshot
+:END:
+
+View screenshots of all visible Emacs frames.
+
+*** =search-manuals= [[./emcp-info.el::102][~emcp-tools-search-manuals~]]
+:PROPERTIES:
+:CUSTOM_ID: tool-search-manuals
 :END:
 
 Search Info manual indices for a regular expression.
@@ -729,12 +725,16 @@ Parameters:
 - =pattern= (string) :: Regular expression to search for in Info indices
 - =manual= (string, optional) :: Restrict search to this manual name, e.g. "elisp" or "emacs"
 
-*** =screenshot= [[./emcp-screenshot.el::144][~emcp-tools-screenshot~]]
+*** =search-symbols= [[./emcp-tools.el::35][~emcp-tools-search-symbols~]]
 :PROPERTIES:
-:CUSTOM_ID: tool-screenshot
+:CUSTOM_ID: tool-search-symbols
 :END:
 
-View screenshots of all visible Emacs frames.
+Search for Emacs symbols matching a regular expression.
+
+Parameters:
+- =pattern= (string) :: Regular expression to search for
+- =kind= (string, optional) :: Restrict results to a kind of symbol ("any", "function", "command", "macro", "variable", "custom", "face", "feature" or "widget")
 
 *** =send-keys= [[./emcp-tools-send-keys.el::161][~emcp-tools-send-keys~]]
 :PROPERTIES:
@@ -752,7 +752,7 @@ one.
 Parameters:
 - =keys= (string) :: Key sequence in `kbd' notation, e.g. =C-x C-f=, =M-x list-buffers RET=, or =h e l l o= for literal characters.
 
-*** =set-variable= [[./emcp-tools.el::376][~emcp-tools-set-variable~]]
+*** =set-variable= [[./emcp-tools.el::386][~emcp-tools-set-variable~]]
 :PROPERTIES:
 :CUSTOM_ID: tool-set-variable
 :END:
@@ -970,11 +970,12 @@ Default: ~t~
 
 : Instructions for clients discovering the server.
 :
-: Should describe the overall purpose of the server.
+: Should describe the overall purpose of the server.  EMCP appends a
+: summary of the server’s tools and resources.
 
-Default: ~"Inspect and control the user's running Emacs.\n\nUse this when you are\n- answering questions about Emacs,\n- debugging Emacs,\n- programming or planning Emacs Lisp,\n- looking up Emacs Lisp files,\n- or controlling an Emacs instance.\n\nPrefer this server over file operations or shell commands when working in an Emacs context."~
+Default: ~"Inspect and control the user's running Emacs.\n\nUse this when\n- answering questions about Emacs,\n- debugging Emacs,\n- programming or planning Emacs Lisp,\n- looking up Emacs Lisp files,\n- or controlling an Emacs instance.\n\nPrefer this server over file operations or shell commands when working\nin an Emacs context, and prefer the most specific tool for a task."~
 
-** [[./emcp-core.el::66][~emcp-list-ttl-ms~]]
+** [[./emcp-core.el::68][~emcp-list-ttl-ms~]]
 :PROPERTIES:
 :CUSTOM_ID: custom-emcp-list-ttl-ms
 :END:
@@ -988,7 +989,7 @@ Default: ~"Inspect and control the user's running Emacs.\n\nUse this when you ar
 
 Default: ~300000~
 
-** [[./emcp-core.el::87][~emcp-log-level~]]
+** [[./emcp-core.el::89][~emcp-log-level~]]
 :PROPERTIES:
 :CUSTOM_ID: custom-emcp-log-level
 :END:
@@ -1013,10 +1014,10 @@ Default:
 	  "Ask Emacs about itself (docs, definitions, info pages).\n\nLets the agent search through symbols and look up their doc strings and\ndefinitions. The agent can also search and read info pages.\n\nThe =/screenshot= prompt lets the user share a screenshot of all current\nEmacs frames with the agent, without the agent being able to request\nscreenshots at will."
 	  :prompts (emcp-prompt-screenshot) :resources
 	  (emcp-resource-info-node) :tools
-	  (emcp-tools-apropos emcp-tools-describe
-			      emcp-tools-find-definition
-			      emcp-tools-find-references
-			      emcp-tools-info-search))
+	  (emcp-tools-search-symbols emcp-tools-describe
+				     emcp-tools-get-source
+				     emcp-tools-find-references
+				     emcp-tools-search-manuals))
  (develop :description
 	  "Primitives for developing Emacs lisp.\n\nThis gives the agent additional abilities to work with Emacs and\ninspect its current state like:\n1. Taking screenshots\n2. Reading and setting variables\n3. Reading buffers"
 	  :include (inspect) :resources (emcp-resource-buffer) :tools
@@ -1050,7 +1051,7 @@ Default: ~"*EMCP servers*"~
 
 Default: ~ask~
 
-** [[./emcp-tools.el::260][~emcp-tools-find-references-max-lines~]]
+** [[./emcp-tools.el::267][~emcp-tools-find-references-max-lines~]]
 :PROPERTIES:
 :CUSTOM_ID: custom-emcp-tools-find-references-max-lines
 :END:

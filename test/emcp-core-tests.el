@@ -975,10 +975,26 @@ META-ARGS override or omit _meta fields, see `emcp-test-make-request-meta'."
       ;; List changes are announced via subscriptions/listen
       (dolist (primitive '(tools prompts resources))
         (should (eq (alist-get 'listChanged (alist-get primitive capabilities)) t)))
-      (should (equal (alist-get 'instructions result) "Test instructions"))
+      (should (equal (alist-get 'instructions result)
+                     "Test instructions
+
+Tools:
+- tool: A test tool
+
+Resources:
+- emcp://test/static: A static test resource
+- emcp://test/template/{id}: Summary of the test template"))
       (should (equal (alist-get 'name info) "EMCP"))
       (should (string-prefix-p "data:image/svg+xml;base64,"
                                (alist-get 'src (aref (alist-get 'icons info) 0)))))))
+
+(ert-deftest emcp-tests-first-sentence ()
+  (should (equal (emcp--first-sentence "Do this.  Then that.") "Do this"))
+  (should (equal (emcp--first-sentence "Search, e.g. foo, now.\n\nMore.")
+                 "Search, e.g. foo, now"))
+  (should (equal (emcp--first-sentence "\nWrapped\n  over lines.\nNext.")
+                 "Wrapped over lines"))
+  (should (equal (emcp--first-sentence "No period\nsecond line") "No period")))
 
 (provide 'emcp-core-tests)
 ;;; emcp-core-tests.el ends here

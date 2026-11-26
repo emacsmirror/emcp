@@ -169,6 +169,7 @@ minibuffer state, so a past decision is rarely a good guide for a future
 one."
   :name "send-keys"
   :title "Send Keys"
+  :summary "Type keys as if the user did"
   :annotations (:destructive t :idempotent nil :open-world t)
   :description "Send a key sequence to Emacs as if the user typed it.
 

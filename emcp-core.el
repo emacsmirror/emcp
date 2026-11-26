@@ -46,17 +46,19 @@
 
 (defcustom emcp-instructions "Inspect and control the user's running Emacs.
 
-Use this when you are
+Use this when
 - answering questions about Emacs,
 - debugging Emacs,
 - programming or planning Emacs Lisp,
 - looking up Emacs Lisp files,
 - or controlling an Emacs instance.
 
-Prefer this server over file operations or shell commands when working in an Emacs context."
+Prefer this server over file operations or shell commands when working
+in an Emacs context, and prefer the most specific tool for a task."
   "Instructions for clients discovering the server.
 
-Should describe the overall purpose of the server."
+Should describe the overall purpose of the server.  EMCP appends a
+summary of the server's tools and resources."
   :group 'emcp
   :type 'string)
 
@@ -927,6 +929,48 @@ has been cancelled via `emcp--context-cancel' by then."
                             emcp--jsonrpc-method-not-found
                             "Method not found"))))))))
 
+(defun emcp--first-sentence (string)
+  "Return the first sentence of STRING on a single line, without its period.
+
+As in docstrings, a sentence ends with a period followed by two spaces,
+a newline or the end of STRING, so that abbreviations such as e.g. do
+not end it.  Fall back to the first line."
+  (let ((string (string-trim string)))
+    (string-join
+     (split-string
+      (if (string-match "\\`\\(\\(?:.\\|\n\\)*?\\)\\.\\(?:  \\|\n\\|\\'\\)" string)
+          (match-string 1 string)
+        (car (split-string string "\n")))
+      nil t)
+     " ")))
+
+(defun emcp--server-instructions (server)
+  "Combine `emcp-instructions' with a short list of SERVER's primitives.
+
+Many harnesses load MCP primitives lazily and show the agent only a list
+of names.  Giving a brief description of each enhances the agent's
+discovery of the tools and resources.  The description is taken from
+each primitive's :summary."
+  (cl-flet ((summaries (table property key)
+              ;; Skip symbols without a definition, e.g. stale names in
+              ;; a customized profile
+              (cl-loop for sym being the hash-values of table
+                       for definition = (get sym property)
+                       for summary = (plist-get definition :summary)
+                       collect (format "- %s: %s"
+                                       (alist-get key (plist-get definition :metadata))
+                                       summary)))
+            (section (title items)
+              (when items
+                (concat "\n\n" title ":\n" (string-join items "\n")))))
+    (concat emcp-instructions
+            (section "Tools" (summaries (emcp--server-tools server) 'emcp-tool 'name))
+            (section "Resources"
+                     (append (summaries (emcp--server-resources server)
+                                        'emcp-resource 'uri)
+                             (summaries (emcp--server-resource-templates server)
+                                        'emcp-resource-template 'uriTemplate))))))
+
 (defun emcp--server-request--discover (server _context request send-response)
   "Describe SERVER and its capabilities.
 
@@ -937,7 +981,7 @@ SEND-RESPONSE is called with the response to REQUEST."
             (emcp--mcp-cacheable
              `((supportedVersions . ,(vconcat emcp-supported-versions))
                (capabilities . ,(emcp--server-capabilities server))
-               (instructions . ,emcp-instructions)
+               (instructions . ,(emcp--server-instructions server))
                (_meta . ((io.modelcontextprotocol/serverInfo
                           . (,@emcp--mcp-server-info
                              ,@(when emcp--mcp-server-icons
@@ -1311,6 +1355,9 @@ The following keyword options may appear before BODY:
  :name MCP tool name (default NAME).
  :title MCP tool title.
  :description MCP tool description (default DOCSTRING).
+ :summary A short phrase that summarizes the tool in the server
+          instructions, see `emcp-instructions' (default the first
+          sentence of the description).
  :async When non-nil, BODY sends its result or error via the locally
         bound functions `send-result' and `send-error'.  When nil, BODY
         returns a tool result directly.
@@ -1356,11 +1403,12 @@ spec, see this URL
 https://modelcontextprotocol.io/specification/2026-07-28/server/tools"
   (declare (indent 2) (debug (symbolp sexp stringp body)))
   ;; Parse keyword options before body
-  (let (mcp-name mcp-title mcp-description async-p annotations)
+  (let (mcp-name mcp-title mcp-description summary async-p annotations)
     (while (keywordp (car body))
       (pcase (pop body)
         (:name (setq mcp-name (pop body)))
         (:title (setq mcp-title (pop body)))
+        (:summary (setq summary (pop body)))
         (:description (setq mcp-description (pop body)))
         (:async (setq async-p (pop body)))
         (:annotations (setq annotations (emcp--tool-annotations (pop body))))))
@@ -1368,6 +1416,11 @@ https://modelcontextprotocol.io/specification/2026-07-28/server/tools"
       (setq mcp-name (symbol-name name)))
     (unless mcp-description
       (setq mcp-description docstring))
+    (cond
+     ((null summary)
+      (setq summary (emcp--first-sentence mcp-description)))
+     ((not (stringp summary))
+      (error "The :summary of a tool must be a string, not %S" summary)))
     (let* ((arg-specs
             (cl-loop for arg in args
                      collect (pcase arg
@@ -1413,7 +1466,7 @@ https://modelcontextprotocol.io/specification/2026-07-28/server/tools"
            (send-result-var (gensym "send-result"))
            (send-error-var (gensym "send-error")))
       `(progn
-         (put ',name 'emcp-tool '(:name ,mcp-name :metadata ,metadata))
+         (put ',name 'emcp-tool '(:name ,mcp-name :metadata ,metadata :summary ,summary))
          (defun ,name (server context ,send-result-var ,send-error-var ,args-var)
            ,docstring
            (ignore server context)
@@ -1561,6 +1614,9 @@ The following keyword options may appear before BODY:
  :name MCP resource name (default NAME).
  :title MCP resource title.
  :description MCP resource description (default DOCSTRING).
+ :summary A short phrase that summarizes the resource in the server
+          instructions, see `emcp-instructions' (default the first
+          sentence of the description).
  :mime-type MIME type of the resource content.
  :ttl-ms How many milliseconds clients may cache a read result, a
          non-negative integer (default 0).  Results are always cached
@@ -1607,11 +1663,12 @@ To report that the requested resource does not exist, BODY signals
 `emcp-resource-not-found'.  Any other error is reported to the client as
 an internal error."
   (declare (indent 2) (debug (symbolp stringp stringp body)))
-  (let (mcp-name mcp-title mcp-description mime-type (ttl-ms 0) async-p complete)
+  (let (mcp-name mcp-title mcp-description summary mime-type (ttl-ms 0) async-p complete)
     (while (keywordp (car body))
       (pcase (pop body)
         (:name (setq mcp-name (pop body)))
         (:title (setq mcp-title (pop body)))
+        (:summary (setq summary (pop body)))
         (:description (setq mcp-description (pop body)))
         (:mime-type (setq mime-type (pop body)))
         (:ttl-ms (setq ttl-ms (pop body)))
@@ -1621,6 +1678,11 @@ an internal error."
       (setq mcp-name (symbol-name name)))
     (unless mcp-description
       (setq mcp-description docstring))
+    (cond
+     ((null summary)
+      (setq summary (emcp--first-sentence mcp-description)))
+     ((not (stringp summary))
+      (error "The :summary of a resource must be a string, not %S" summary)))
     (let* ((args (emcp-uri--extract-params uri-or-template))
            (params-var (gensym "params"))
            (arg-bindings
@@ -1642,6 +1704,7 @@ an internal error."
                (put ',name 'emcp-resource-template
                     (list :name ,uri-or-template
                           :metadata ',metadata
+                          :summary ,summary
                           :match (emcp-uri--compile-template
                                   ,uri-or-template)
                           :ttl-ms (emcp--resource-ttl-ms ,ttl-ms)
@@ -1661,7 +1724,7 @@ an internal error."
           ;; Static resource
           `(progn
              (put ',name 'emcp-resource
-                  (list :name ,uri-or-template :metadata ',metadata
+                  (list :name ,uri-or-template :metadata ',metadata :summary ,summary
                         :ttl-ms (emcp--resource-ttl-ms ,ttl-ms)))
              (defun ,name (server context ,send-result-var ,send-error-var uri)
                ,docstring

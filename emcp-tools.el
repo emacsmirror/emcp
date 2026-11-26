@@ -32,15 +32,18 @@
 
 (require 'emcp-core)
 
-(emcp-deftool emcp-tools-apropos
+(emcp-deftool emcp-tools-search-symbols
     ((pattern "Regular expression to search for")
      (kind "Restrict results to a kind of symbol (\"any\", \"function\", \"command\", \"macro\", \"variable\", \"custom\", \"face\", \"feature\" or \"widget\")"
            :default "any"))
   "Search for Emacs symbols matching a regular expression."
-  :name "apropos"
-  :title "Apropos"
+  :name "search-symbols"
+  :title "Search Symbols"
+  :summary "Find symbols by regexp"
   :annotations (:read-only t :open-world nil)
-  :description "Search for symbols matching a regular expression, optionally restricted to a specific kind."
+  :description "Search for Emacs symbols whose names match a regular expression.
+
+For each symbol, the result also gives all its kinds."
   (cl-labels ((symbol-kinds (sym)
                 (let (kinds)
                   (when (fboundp sym)
@@ -150,15 +153,19 @@ found."
             (list :file (format "C source (%s)" c-file)
                   :source (format "C source is not available. Set `find-function-C-source-directory' to the Emacs source directory to enable navigating to C definitions."))))))))
 
-(emcp-deftool emcp-tools-find-definition
+(emcp-deftool emcp-tools-get-source
     ((symbol "Name of the symbol to look up.")
      (kind "Restrict to a kind of definition (\"any\", \"function\", \"command\", \"macro\", \"variable\", \"custom\", \"face\", \"feature\" or \"widget\")."
            :default "any"))
-  "Find the source definition of an Emacs symbol."
-  :name "find-definition"
-  :title "Find Definition"
+  "Return the source code of the definition of an Emacs symbol."
+  :name "get-source"
+  :title "Get Source"
+  :summary "Source code of a definition with its file and line"
   :annotations (:read-only t :open-world nil)
-  :description "Find the definition of a symbol, returning its location and source code."
+  :description "Return the source code of a function, macro, variable, face or feature.
+
+Source includes file and line numbers. Also works for C primitives if
+the Emacs source is available."
   (let ((types (pcase kind
                  ("any" '(defun defvar defface feature))
                  ((or "function" "command" "macro") '(defun))
@@ -274,6 +281,7 @@ marker is appended."
   "Find references to an Emacs symbol in all loaded elisp files."
   :name "find-references"
   :title "Find References"
+  :summary "Where a symbol is used in the loaded Lisp files"
   :annotations (:read-only t :open-world nil)
   (if-let* ((sym (intern-soft symbol)))
       (let* ((match-fn (emcp-tools--find-references-match-fn kind sym))
@@ -322,8 +330,9 @@ marker is appended."
   "Describe an Emacs symbol."
   :name "describe"
   :title "Describe Symbol"
+  :summary "Docstring of a function, variable, face or feature"
   :annotations (:read-only t :open-world nil)
-  :description "Get the documentation for a symbol."
+  :description "Return the documentation of a function, variable, face or feature."
   (let ((types (pcase kind
                  ("any" '(function variable face feature))
                  ((or "function" "command" "macro") '(function))
@@ -364,6 +373,7 @@ Always returns the global default value, even for buffer-local
 variables."
   :name "get-variable"
   :title "Get Variable"
+  :summary "Global value of a variable"
   :annotations (:read-only t :open-world nil)
   (if-let* ((sym (intern-soft name))
             ((default-boundp sym)))
@@ -379,6 +389,7 @@ variables."
   "Set the global default value of an Emacs variable."
   :name "set-variable"
   :title "Set Variable"
+  :summary "Set the global value of a variable"
   :annotations (:destructive t :idempotent t :open-world nil)
   (cl-flet ((err-result (msg)
               `((content . [((type . "text") (text . ,msg))])

@@ -19,7 +19,8 @@
 
 ;;; Commentary:
 
-;; Tests for the info-search tool and the info resource in emcp-info.el.
+;; Tests for the search-manuals tool and the info resource in
+;; emcp-info.el.
 
 ;;; Code:
 
@@ -83,15 +84,15 @@
   (should (equal (emcp-info--replace-xrefs "*note see this: (emacs)Buffers." "elisp")
                  "see this (info://emacs/Buffers)")))
 
-(ert-deftest emcp-tests-info-search ()
-  (emcp-test-with-tool-response response 'emcp-tools-info-search
+(ert-deftest emcp-tests-search-manuals ()
+  (emcp-test-with-tool-response response 'emcp-tools-search-manuals
                                 '((pattern . "defun") (manual . "elisp"))
     (let* ((content (alist-get 'content (alist-get 'result response)))
            (first (aref content 0)))
       (should (equal (alist-get 'type first) "resource_link"))
       (should (string-match-p "^info://" (alist-get 'uri first))))))
 
-(ert-deftest emcp-tests-info-search-all-manuals-invisible ()
+(ert-deftest emcp-tests-search-manuals-all-manuals-invisible ()
   "Searching all manuals neither shows nor creates an *info* buffer."
   (let ((buffer (generate-new-buffer " *emcp-tests-user*"))
         (info-buffer (get-buffer "*info*")))
@@ -99,7 +100,7 @@
         (save-window-excursion
           (set-window-buffer (selected-window) buffer)
           (with-current-buffer buffer
-            (emcp-test-with-tool-response response 'emcp-tools-info-search
+            (emcp-test-with-tool-response response 'emcp-tools-search-manuals
                                           '((pattern . "buffer-list"))
               (should (seq-some (lambda (link)
                                   (string-prefix-p "info://elisp/" (alist-get 'uri link)))

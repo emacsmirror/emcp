@@ -39,6 +39,7 @@
   "Read the text of a buffer."
   :name "buffer"
   :title "Buffer"
+  :summary "Text of a buffer, e.g. buffer://*Messages*"
   :description "Text of an Emacs buffer by name, e.g. buffer://*Messages* for the messages that Emacs showed in the echo area or buffer://*Warnings* for warnings."
   :mime-type "text/plain"
   :complete #'emcp-buffers--complete

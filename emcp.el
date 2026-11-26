@@ -59,11 +59,11 @@ Emacs frames with the agent, without the agent being able to request
 screenshots at will."
                  :prompts (emcp-prompt-screenshot)
                  :resources (emcp-resource-info-node)
-                 :tools (emcp-tools-apropos
+                 :tools (emcp-tools-search-symbols
                          emcp-tools-describe
-                         emcp-tools-find-definition
+                         emcp-tools-get-source
                          emcp-tools-find-references
-                         emcp-tools-info-search)))
+                         emcp-tools-search-manuals)))
     (develop . ( :description "Primitives for developing Emacs lisp.
 
 This gives the agent additional abilities to work with Emacs and
@@ -147,16 +147,6 @@ property holds a plist with a \\=':name key."
           (puthash name t seen)
           (push sym result))))
     result))
-
-(defun emcp--first-sentence (string)
-  "Extract the first sentence from STRING.
-
-Falls back to the first line if no period is found."
-  (replace-regexp-in-string
-   "\n" " "
-   (if (string-match "\\`\\([^.]*\\)\\." string)
-       (match-string 1 string)
-     (car (split-string string "\n")))))
 
 (defun emcp--read-profile (prompt profiles)
   "Read a profile name from PROFILES with PROMPT.

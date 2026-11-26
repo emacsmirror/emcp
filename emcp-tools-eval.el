@@ -214,19 +214,28 @@ tool call goes through a confirmation buffer.  The user can also enable
 an accept or reject mode for the whole server."
   :name "eval"
   :title "Evaluate Emacs Lisp"
+  :summary "Evaluate Emacs Lisp, e.g. to run commands, change state, reload code or test ideas"
   :annotations (:destructive t :idempotent nil :open-world t)
-  :description "Evaluate Emacs Lisp code in the running Emacs instance and return the
-value of the final form.
+  :description "Evaluate Emacs Lisp in the user's running Emacs and return the value of the last form.
 
-The return value is printed with prin1-to-string unless it is a string.
-Strings are returned directly to simplify the output and avoid double
-quoting and escape sequences.
+Depending on the server's mode, the user may have to approve each call.
+The call then waits until the user accepts or rejects the code, so a
+slow or timed-out call may mean that the user has not answered yet
+rather than that Emacs hangs.
 
-Each evaluation is gated by a user-controlled approval system.  The call
-may block until the user approves it.
+Strings are returned as they are, other values are printed with
+prin1-to-string.  Keep results small: return only the data you need,
+limit long text and use buffer-substring-no-properties to leave out text
+properties.
 
-Prefer a more specialized tool if available to minimize user interaction
-and decision fatigue."
+The code runs in the user's live session:
+- Do not change the user's windows, frames, themes or buffers
+  unnecessarily.  Use temporary buffers and restore state with
+  unwind-protect.
+- Name every advice, hook function and timer that you add, and remove
+  it when you are done.
+- Do not block with sleep-for, sit-for or busy loops for more than about
+  a second, because that freezes the user's editor."
   :async t
   (condition-case err
       (let* ((form (emcp-tools-eval--parse code))

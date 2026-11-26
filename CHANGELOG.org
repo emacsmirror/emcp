@@ -6,6 +6,10 @@ The format is based on [[https://keepachangelog.com/en/1.0.0/][Keep a Changelog]
 ** Added
 - Auto-complete uses ~completing-read~ to provide the same completion candidates via MCP as in the minibuffer, e.g. =flex= or fuzzy.
 - The =buffer://{+name}= resource template lets agents read any buffer, e.g. =buffer://*Messages*= or =buffer://*Warnings*=.
+- The server instructions list a brief summary of the server's tools and resources to enhance agentic discovery in harnesses that only put the primitives' names into the context. This summary can be customized for ~emcp-deftool~ and ~emcp-defresource~ with a new ~:summary~ keyword, which defaults to the first sentence of the description.
+** Changed
+- A few tools have been renamed more descriptively to improve agent use: =apropos= is now =search-symbols= (~emcp-tools-search-symbols~), =find-definition= is now =get-source= (~emcp-tools-get-source~) and =info-search= is now =search-manuals= (~emcp-tools-search-manuals~).
+- The description of =eval= asks agents to keep results small and to avoid side effects on the user's session, and explains that a slow call may be waiting for approval.
 * 0.2.0 - 2026-11-25
 The major change in this version is that *EMCP now speaks version 2026-07-28* of the MCP spec. If your MCP client only supports the older spec, check out commit a664a410. Unfortunately, supporting both is not viable, because the protocol went through a significant architectural change from stateful to stateless.
 ** Added

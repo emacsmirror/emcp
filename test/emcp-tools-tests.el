@@ -28,38 +28,38 @@
 (require 'emcp-tools)
 (require 'ert)
 
-(ert-deftest emcp-tests-apropos-any ()
-  (emcp-test-with-tool-response response 'emcp-tools-apropos
-                                '((pattern . "^emcp-tools-apropos$"))
+(ert-deftest emcp-tests-search-symbols-any ()
+  (emcp-test-with-tool-response response 'emcp-tools-search-symbols
+                                '((pattern . "^emcp-tools-search-symbols$"))
     (let ((text (alist-get 'text (aref (alist-get 'content (alist-get 'result response)) 0))))
-      (should (string-match-p "emcp-tools-apropos (function)" text)))))
+      (should (string-match-p "emcp-tools-search-symbols (function)" text)))))
 
-(ert-deftest emcp-tests-apropos-command ()
-  ;; emcp-tools-apropos is a function but not a command
-  (emcp-test-with-tool-response response 'emcp-tools-apropos
-                                '((pattern . "^emcp-tools-apropos$") (kind . "command"))
+(ert-deftest emcp-tests-search-symbols-command ()
+  ;; emcp-tools-search-symbols is a function but not a command
+  (emcp-test-with-tool-response response 'emcp-tools-search-symbols
+                                '((pattern . "^emcp-tools-search-symbols$") (kind . "command"))
     (let ((text (alist-get 'text (aref (alist-get 'content (alist-get 'result response)) 0))))
       (should (equal text "No matching symbols found."))))
   ;; emcp-start is a command
-  (emcp-test-with-tool-response response 'emcp-tools-apropos
+  (emcp-test-with-tool-response response 'emcp-tools-search-symbols
                                 '((pattern . "^emcp-start$") (kind . "command"))
     (let ((text (alist-get 'text (aref (alist-get 'content (alist-get 'result response)) 0))))
       (should (equal text "emcp-start")))))
 
-(ert-deftest emcp-tests-apropos-unknown-kind ()
-  (emcp-test-with-tool-response response 'emcp-tools-apropos
+(ert-deftest emcp-tests-search-symbols-unknown-kind ()
+  (emcp-test-with-tool-response response 'emcp-tools-search-symbols
                                 '((pattern . "whatever") (kind . "bogus"))
     (should (eq (alist-get 'isError (alist-get 'result response)) t))))
 
-(ert-deftest emcp-tests-find-definition-function ()
-  (emcp-test-with-tool-response response 'emcp-tools-find-definition
+(ert-deftest emcp-tests-get-source-function ()
+  (emcp-test-with-tool-response response 'emcp-tools-get-source
                                 '((symbol . "emcp--server-destroy"))
     (let ((text (alist-get 'text (aref (alist-get 'content (alist-get 'result response)) 0))))
       (should (string-match-p "emcp-core\\.el" text))
       (should (string-match-p "defun emcp--server-destroy" text)))))
 
-(ert-deftest emcp-tests-find-definition-not-found ()
-  (emcp-test-with-tool-response response 'emcp-tools-find-definition
+(ert-deftest emcp-tests-get-source-not-found ()
+  (emcp-test-with-tool-response response 'emcp-tools-get-source
                                 '((symbol . "emcp--this-does-not-exist-at-all"))
     (let ((text (alist-get 'text (aref (alist-get 'content (alist-get 'result response)) 0))))
       (should (string-match-p "No definition found" text)))))

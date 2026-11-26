@@ -62,6 +62,7 @@
                   `((contents . [((uri . ,uri) (text . "static"))])))
 
 (emcp-defresource emcp-test--template "emcp://test/template/{id}" "A test template."
+                  :summary "Summary of the test template"
                   :ttl-ms 500
                   `((contents . [((uri . ,uri) (text . ,id))])))
 

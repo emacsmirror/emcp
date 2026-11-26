@@ -21,9 +21,9 @@
 
 ;;; Commentary:
 
-;; Everything about Emacs Info manuals: the info-search tool and the
-;; info://{manual}/{node} resource template, see the spec for tools
-;; [1] and resources [2].
+;; Everything about Emacs Info manuals: the search-manuals tool and
+;; the info://{manual}/{node} resource template, see the spec for
+;; tools [1] and resources [2].
 ;;
 ;; [1] https://modelcontextprotocol.io/specification/2026-07-28/server/tools
 ;; [2] https://modelcontextprotocol.io/specification/2026-07-28/server/resources
@@ -99,13 +99,15 @@ of manuals searched so far and the name of the manual."
          (funcall on-manual searched manual))))
     (nreverse matches)))
 
-(emcp-deftool emcp-tools-info-search
+(emcp-deftool emcp-tools-search-manuals
     ((pattern "Regular expression to search for in Info indices")
      (manual "Restrict search to this manual name, e.g. \"elisp\" or \"emacs\""
              :default nil))
   "Search Info manual indices for a regular expression."
-  :name "info-search"
-  :title "Search Info Manuals"
+  :name "search-manuals"
+  :title "Search Manuals"
+  :summary "Search the Emacs, Emacs Lisp and package manuals"
+  :description "Search the indices of the Emacs, Emacs Lisp and package manuals for a regular expression and return links to the matching nodes."
   :annotations (:read-only t :open-world nil)
   (let ((matches
          ;; Search in temporary Info buffers instead of with
@@ -280,6 +282,7 @@ ARGUMENTS is an alist of the other parameters.  Complete manuals like
   "Read a node from an Emacs Info manual."
   :name "info-node"
   :title "Info Node"
+  :summary "Text of an Info manual node"
   :description "Emacs Info manual node, e.g. info://elisp/Buffer%20Contents"
   :mime-type "text/plain"
   :complete #'emcp-info--complete
