@@ -3,7 +3,7 @@
 ;; Author: Marten Lienen <ml@martenlienen.com>
 ;; URL: https://codeberg.org/martenlienen/emcp
 ;; Keywords: maint
-;; Package-Version: 0.2.0
+;; Package-Version: 0.3.0
 ;; Package-Requires: ((emacs "30.1") (http-server "0.2.0") (elisp-refs "1.6") (magit-section "4.0.0"))
 
 ;;; License

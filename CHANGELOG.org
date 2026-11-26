@@ -2,7 +2,7 @@
 All notable changes to this project will be documented in this file.
 
 The format is based on [[https://keepachangelog.com/en/1.0.0/][Keep a Changelog]].
-* Unreleased
+* 0.3.0 - 2026-11-26
 ** Added
 - Auto-complete uses ~completing-read~ to provide the same completion candidates via MCP as in the minibuffer, e.g. =flex= or fuzzy.
 - The =buffer://{+name}= resource template lets agents read any buffer, e.g. =buffer://*Messages*= or =buffer://*Warnings*=.
