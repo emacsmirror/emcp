@@ -195,13 +195,35 @@
                                                                (alist-get 'result response))
                                                     0)))))))
 
+(defun emcp-tests--eval-text (arguments)
+  "Return the text of the eval tool's result for ARGUMENTS, accepting all calls."
+  (let ((emcp-tools-eval-default-policy t))
+    (emcp-test-with-tool-response response 'emcp-tools-eval arguments
+      (alist-get 'text (aref (alist-get 'content (alist-get 'result response)) 0)))))
+
+(ert-deftest emcp-tests-eval-tool-max-chars ()
+  (let ((emcp-tools-eval--default-max-chars 5))
+    ;; The default applies
+    (should (string-prefix-p "```emacs-lisp\naaaaa\n```\n[Truncated to the first 5 of 10 characters."
+                             (emcp-tests--eval-text '((code . "(make-string 10 ?a)")))))
+    ;; The agent can raise or disable the limit
+    (should (equal (emcp-tests--eval-text '((code . "(make-string 10 ?a)") (max_chars . 0)))
+                   "```emacs-lisp\naaaaaaaaaa\n```"))
+    (should (equal (emcp-tests--eval-text '((code . "(make-string 10 ?a)") (max_chars . 100)))
+                   "```emacs-lisp\naaaaaaaaaa\n```"))
+    (should (string-prefix-p "```emacs-lisp\naaa\n```\n[Truncated"
+                             (emcp-tests--eval-text '((code . "(make-string 10 ?a)")
+                                                      (max_chars . 3.0)))))
+    (should (equal (emcp-tests--eval-text '((code . "(make-string 10 ?a)") (max_chars . -1)))
+                   "```emacs-lisp\naaaaaaaaaa\n```"))))
+
 ;;; Printing
 
 (cl-defstruct emcp-tests--point x y)
 
-(defun emcp-tests--print (value)
-  "Return VALUE as printed by the eval tool."
-  (emcp-tools-eval--print value))
+(defun emcp-tests--print (value &optional max-chars)
+  "Return the text of VALUE as printed by the eval tool with MAX-CHARS."
+  (car (emcp-tools-eval--print value max-chars)))
 
 (ert-deftest emcp-tests-eval-print ()
   (should (equal (emcp-tests--print "plain") "plain"))
@@ -233,6 +255,18 @@
     (puthash 'self table table)
     (should (equal (emcp-tests--print table) "#1=#s(hash-table test eql data (self #1#))")))
   (should (equal (emcp-tests--print '("a\nb\rc")) "(\"a\\nb\\15c\")")))
+
+(ert-deftest emcp-tests-eval-print-limit ()
+  ;; Strings know their full length
+  (should (equal (emcp-tools-eval--print "abcdef" 4) '("abcd" . 6)))
+  (should (equal (emcp-tools-eval--print "abcd" 4) '("abcd")))
+  (should (equal (emcp-tools-eval--print "abcdef" 0) '("abcdef")))
+  ;; Other values stop printing at the limit
+  (should (equal (emcp-tools-eval--print '(1 2 3) 4) '("(1 2" . t)))
+  (should (equal (emcp-tools-eval--print '(1 2 3) 7) '("(1 2 3)")))
+  ;; Printing a long list costs only what is shown
+  (let ((long (number-sequence 1 1000000)))
+    (should (< (car (benchmark-run 1 (emcp-tools-eval--print long 100))) 2))))
 
 (defvar emcp-tests--probe nil
   "Scratch variable used by the eval tool's `progn'-wrap test.")
@@ -283,7 +317,7 @@
             (set-window-buffer other (current-buffer))
             (emcp-tools-eval--eval-form
              '(setq emcp-tests--probe (list (selected-window) (current-buffer)))
-             origin origin-buffer #'ignore)
+             origin origin-buffer nil #'ignore)
             (should (equal emcp-tests--probe (list origin origin-buffer)))
             (should (eq (selected-window) other))))))))
 

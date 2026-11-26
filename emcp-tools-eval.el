@@ -41,6 +41,14 @@
   "Gated Emacs Lisp evaluation tool for EMCP."
   :group 'emcp)
 
+;; The description of the max_chars argument repeats this value, so that
+;; agents know the limit
+(defconst emcp-tools-eval--default-max-chars 10000
+  "Default maximum number of characters of an eval result.
+
+Longer results are truncated, so that agents do not fill their context
+by accident.  Agents can choose another limit per call.")
+
 (defcustom emcp-tools-eval-default-policy 'ask
   "Default action when no server mode applies.
 
@@ -277,8 +285,12 @@ Text properties mostly bury the text, e.g. fontification.  Only applies
 while EMCP-TOOLS-EVAL--PRINTING is t."
   (cl-call-next-method (substring-no-properties object) stream))
 
-(defun emcp-tools-eval--print (value)
-  "Print VALUE for the agent.
+(defun emcp-tools-eval--print (value &optional max-chars)
+  "Print VALUE for the agent, stopping after MAX-CHARS characters.
+
+Return (TEXT . TRUNCATED).  TRUNCATED is nil if TEXT is complete, the
+full length if TEXT is cut off and the full length is known, and t
+otherwise.  MAX-CHARS of nil or 0 means no limit.
 
 Strings are returned as is to avoid double quoting and escaping
 newlines etc.  This simplifies the output for the agent and is usually
@@ -292,38 +304,69 @@ slot names.
 
 Text properties are dropped everywhere, because they mostly bury the
 text, e.g. fontification in buffer contents."
-  (if (stringp value)
-      (substring-no-properties value)
-    (let ((emcp-tools-eval--printing t)
-          ;; Also avoids cl-print's quadratic cycle check on long lists
-          (print-circle t)
-          (print-escape-control-characters t)
-          (print-escape-newlines t))
-      ;; Drop the buttons of ellipses
-      (substring-no-properties (cl-prin1-to-string value)))))
+  (let ((limit (and (natnump max-chars) (> max-chars 0) max-chars)))
+    (if (stringp value)
+        (if (and limit (> (length value) limit))
+            (cons (substring-no-properties value 0 limit) (length value))
+          (cons (substring-no-properties value) nil))
+      (let ((emcp-tools-eval--printing t)
+            ;; Also avoids cl-print's quadratic cycle check on long lists
+            (print-circle t)
+            (print-escape-control-characters t)
+            (print-escape-newlines t))
+        (if (not limit)
+            ;; Drop the buttons of ellipses
+            (cons (substring-no-properties (cl-prin1-to-string value)) nil)
+          (let* ((chars nil)
+                 (count 0)
+                 (truncated
+                  (catch 'emcp-tools-eval--limit
+                    (cl-prin1 value (lambda (char)
+                                      (when (= count limit)
+                                        (throw 'emcp-tools-eval--limit t))
+                                      (push char chars)
+                                      (cl-incf count)))
+                    nil)))
+            (cons (concat (nreverse chars)) truncated)))))))
 
-(defun emcp-tools-eval--eval-form (form window buffer send-result)
+(defun emcp-tools-eval--format-result (text truncated)
+  "Format the printed result TEXT for the agent.
+
+TRUNCATED is as returned by `emcp-tools-eval--print'."
+  (concat
+   (format "```emacs-lisp\n%s\n```" text)
+   (when truncated
+     (format "\n[Truncated %s. Tweak max_chars to see more.]"
+             (if (natnump truncated)
+                 (format "to the first %d of %d characters" (length text) truncated)
+               (format "after the first %d characters" (length text)))))))
+
+(defun emcp-tools-eval--eval-form (form window buffer max-chars send-result)
   "Evaluate FORM and call SEND-RESULT with the MCP tool result alist.
 
 FORM runs with WINDOW selected and BUFFER current, the user's window
 and its buffer when the request arrived.  Both only apply during the
 evaluation, so that the user's layout stays as it is.  If either is
-gone, fall back to the user's window and its buffer now."
+gone, fall back to the user's window and its buffer now.
+
+The printed result is truncated to MAX-CHARS characters, nil or 0 means
+no limit."
   (cl-flet ((fail (text)
               (funcall send-result `((content . [((type . "text") (text . ,text))])
                                      (isError . t)))))
     (condition-case err
-        (let* ((value (with-selected-window (if (window-live-p window)
-                                                window
-                                              (emcp-tools-eval--user-window))
-                        (with-current-buffer (if (buffer-live-p buffer)
-                                                 buffer
-                                               (window-buffer (selected-window)))
-                          (eval form t))))
-               (printed (emcp-tools-eval--print value)))
+        (pcase-let* ((value (with-selected-window (if (window-live-p window)
+                                                      window
+                                                    (emcp-tools-eval--user-window))
+                              (with-current-buffer (if (buffer-live-p buffer)
+                                                       buffer
+                                                     (window-buffer (selected-window)))
+                                (eval form t))))
+                     (`(,text . ,truncated) (emcp-tools-eval--print value max-chars)))
           (funcall send-result
                    `((content . [((type . "text")
-                                  (text . ,(format "```emacs-lisp\n%s\n```" printed)))]))))
+                                  (text . ,(emcp-tools-eval--format-result
+                                            text truncated)))]))))
       (quit (fail "Evaluation interrupted: the user pressed C-g."))
       (error
        (fail (format "Lisp error (%s): %s"
@@ -341,9 +384,10 @@ mode for eval.  The user can change the mode in `emcp-server-manager'.")
 `emcp-tools-eval-default-policy' rejects all evaluations.")
     ('cancel "The request was cancelled before the user decided.")))
 
-
 (emcp-deftool emcp-tools-eval
-    ((code "Multiple top-level forms are wrapped in an implicit `progn'."))
+    ((code "Multiple top-level forms are wrapped in an implicit `progn'.")
+     (max_chars "Truncate the result after this many characters, 0 or less for no limit.  Defaults to 10000."
+                :type "integer" :default nil))
   "Evaluate Emacs Lisp.
 
 To enhance the safety of letting an agent execute arbitrary code, every
@@ -378,7 +422,10 @@ using Emacs while the code runs, so:
   a second, because that freezes the user's editor."
   :async t
   (condition-case err
-      (let* (;; The context of the request, before any confirmation
+      (let* ((max-chars (if max_chars
+                            (max 0 (truncate max_chars))
+                          emcp-tools-eval--default-max-chars))
+             ;; The context of the request, before any confirmation
              (window (emcp-tools-eval--user-window))
              (buffer (window-buffer window))
              (form (emcp-tools-eval--parse code))
@@ -387,7 +434,8 @@ using Emacs while the code runs, so:
                     (emcp--log server context
                       (info (emcp-tools-eval--format-log accept reason form)))
                     (if accept
-                        (emcp-tools-eval--eval-form form window buffer #'send-result)
+                        (emcp-tools-eval--eval-form
+                         form window buffer max-chars #'send-result)
                       (send-result
                        `((content . [((type . "text")
                                       (text . ,(emcp-tools-eval--rejection-message

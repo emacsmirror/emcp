@@ -657,7 +657,7 @@ Parameters:
 - =symbol= (string) :: Name of the symbol to describe.
 - =kind= (string, optional) :: Restrict to a kind of definition ("any", "function", "command", "macro", "variable", "custom", "face", "feature" or "widget").
 
-*** =eval= [[./emcp-tools-eval.el::208][~emcp-tools-eval~]]
+*** =eval= [[./emcp-tools-eval.el::385][~emcp-tools-eval~]]
 :PROPERTIES:
 :CUSTOM_ID: tool-eval
 :END:
@@ -670,6 +670,7 @@ an accept or reject mode for the whole server.
 
 Parameters:
 - =code= (string) :: Multiple top-level forms are wrapped in an implicit `progn'.
+- =max_chars= (integer, optional) :: Truncate the result after this many characters, 0 or less for no limit.  Defaults to 10000.
 
 *** =find-references= [[./emcp-tools.el::277][~emcp-tools-find-references~]]
 :PROPERTIES:
@@ -874,7 +875,7 @@ Default: ~"*EMCP confirm*"~
 
 Default: ~0.2~
 
-** [[./emcp-confirm.el::278][~emcp-confirm-notify-darwin-bundle-id~]]
+** [[./emcp-confirm.el::281][~emcp-confirm-notify-darwin-bundle-id~]]
 :PROPERTIES:
 :CUSTOM_ID: custom-emcp-confirm-notify-darwin-bundle-id
 :END:
@@ -888,7 +889,7 @@ Default: ~0.2~
 
 Default: ~"org.gnu.Emacs"~
 
-** [[./emcp-confirm.el::336][~emcp-confirm-notify-function~]]
+** [[./emcp-confirm.el::339][~emcp-confirm-notify-function~]]
 :PROPERTIES:
 :CUSTOM_ID: custom-emcp-confirm-notify-function
 :END:
@@ -1038,7 +1039,7 @@ Default:
 
 Default: ~"*EMCP servers*"~
 
-** [[./emcp-tools-eval.el::42][~emcp-tools-eval-default-policy~]]
+** [[./emcp-tools-eval.el::52][~emcp-tools-eval-default-policy~]]
 :PROPERTIES:
 :CUSTOM_ID: custom-emcp-tools-eval-default-policy
 :END:
