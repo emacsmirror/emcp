@@ -267,8 +267,12 @@ This gives the agent additional abilities to work with Emacs and
 inspect its current state like:
 1. Taking screenshots
 2. Reading and setting variables
+3. Reading buffers
 
 Includes: [[#profile-inspect][=inspect=]].
+
+Resources:
+- [[#resource-buffer][=buffer://{+name}=]]
 
 Tools:
 - [[#tool-get-variable][=get-variable=]]
@@ -357,28 +361,26 @@ Keyword options:
 
 #+begin_src emacs-lisp
   ;; Static resource
-  (emcp-defresource my-resource-scratch "emacs://buffer/*scratch*"
-    "Read the *scratch* buffer."
-    :name "scratch"
+  (emcp-defresource my-resource-version "emacs://version"
+    "Read the version of Emacs."
+    :name "version"
     :mime-type "text/plain"
-    (let ((text (with-current-buffer "*scratch*"
-                  (buffer-substring-no-properties (point-min) (point-max)))))
-      `((contents . [((uri . ,uri)
-                      (mimeType . "text/plain")
-                      (text . ,text))]))))
+    `((contents . [((uri . ,uri)
+                    (mimeType . "text/plain")
+                    (text . ,(emacs-version)))])))
 
-  ;; Resource template - `name' is bound automatically from {name} in the URI
-  (emcp-defresource my-resource-buffer "emacs://buffer/{name}"
-    "Read a buffer by name."
-    :name "buffer"
+  ;; Resource template - `index' is bound automatically from {index} in the URI
+  (emcp-defresource my-resource-kill "emacs://kill-ring/{index}"
+    "Read an entry of the kill ring, the most recent kill at index 0."
+    :name "kill"
     :mime-type "text/plain"
-    (if-let* ((buf (get-buffer name)))
-        (let ((text (with-current-buffer buf
-                      (buffer-substring-no-properties (point-min) (point-max)))))
-          `((contents . [((uri . ,uri)
-                          (mimeType . "text/plain")
-                          (text . ,text))])))
-      (signal 'emcp-resource-not-found (list name))))
+    (if-let* ((n (and (string-match-p "\\`[0-9]+\\'" index)
+                      (string-to-number index)))
+              (text (nth n kill-ring)))
+        `((contents . [((uri . ,uri)
+                        (mimeType . "text/plain")
+                        (text . ,(substring-no-properties text)))]))
+      (signal 'emcp-resource-not-found (list index))))
 #+end_src
 
 The resource body returns a ~resources/read~ result alist. In addition to template parameters, ~server~, ~context~ (see [[#custom-prompts][prompts]]) and ~uri~ (the full request URI) are bound. To report that the requested resource does not exist, signal ~emcp-resource-not-found~ as in the example above.
@@ -574,7 +576,15 @@ Share screenshots of all visible Emacs frames.
 #+end_src
 
 # begin:resources
-*** =info://{manual}/{node}= [[./emcp-info.el::284][~emcp-resource-info-node~]]
+*** =buffer://{+name}= [[./emcp-buffers.el::38][~emcp-resource-buffer~]]
+:PROPERTIES:
+:CUSTOM_ID: resource-buffer
+:END:
+
+Read the text of a buffer.
+- MIME type :: =text/plain=
+
+*** =info://{manual}/{node}= [[./emcp-info.el::279][~emcp-resource-info-node~]]
 :PROPERTIES:
 :CUSTOM_ID: resource-info-node
 :END:
@@ -901,7 +911,7 @@ Default: ~"org.gnu.Emacs"~
 
 Default: ~emcp-confirm-notify-default~
 
-** [[./emcp.el::97][~emcp-default-profile~]]
+** [[./emcp.el::100][~emcp-default-profile~]]
 :PROPERTIES:
 :CUSTOM_ID: custom-emcp-default-profile
 :END:
@@ -987,7 +997,7 @@ Default: ~300000~
 
 Default: ~info~
 
-** [[./emcp.el::50][~emcp-profiles~]]
+** [[./emcp.el::51][~emcp-profiles~]]
 :PROPERTIES:
 :CUSTOM_ID: custom-emcp-profiles
 :END:
@@ -1008,8 +1018,8 @@ Default:
 			      emcp-tools-find-references
 			      emcp-tools-info-search))
  (develop :description
-	  "Primitives for developing Emacs lisp.\n\nThis gives the agent additional abilities to work with Emacs and\ninspect its current state like:\n1. Taking screenshots\n2. Reading and setting variables"
-	  :include (inspect) :tools
+	  "Primitives for developing Emacs lisp.\n\nThis gives the agent additional abilities to work with Emacs and\ninspect its current state like:\n1. Taking screenshots\n2. Reading and setting variables\n3. Reading buffers"
+	  :include (inspect) :resources (emcp-resource-buffer) :tools
 	  (emcp-tools-get-variable emcp-tools-set-variable
 				   emcp-tools-screenshot))
  (full-control :description

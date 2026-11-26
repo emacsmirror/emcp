@@ -40,6 +40,7 @@
 
 ;;; Public interface
 
+(require 'emcp-buffers)
 (require 'emcp-info)
 (require 'emcp-screenshot)
 (require 'emcp-server-manager)
@@ -68,8 +69,10 @@ screenshots at will."
 This gives the agent additional abilities to work with Emacs and
 inspect its current state like:
 1. Taking screenshots
-2. Reading and setting variables"
+2. Reading and setting variables
+3. Reading buffers"
                  :include (inspect)
+                 :resources (emcp-resource-buffer)
                  :tools (emcp-tools-get-variable
                          emcp-tools-set-variable
                          emcp-tools-screenshot)))

@@ -5,6 +5,7 @@ The format is based on [[https://keepachangelog.com/en/1.0.0/][Keep a Changelog]
 * Unreleased
 ** Added
 - Auto-complete uses ~completing-read~ to provide the same completion candidates via MCP as in the minibuffer, e.g. =flex= or fuzzy.
+- The =buffer://{+name}= resource template lets agents read any buffer, e.g. =buffer://*Messages*= or =buffer://*Warnings*=.
 * 0.2.0 - 2026-11-25
 The major change in this version is that *EMCP now speaks version 2026-07-28* of the MCP spec. If your MCP client only supports the older spec, check out commit a664a410. Unfortunately, supporting both is not viable, because the protocol went through a significant architectural change from stateful to stateless.
 ** Added
