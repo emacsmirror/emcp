@@ -61,7 +61,7 @@ Keep-alives stop clients and proxies from closing idle streams."
   (or (member host '("localhost" "::1"))
       (string-prefix-p "127." host)))
 
-(cl-defun emcp-http--start-transport (server &key (log-level 'info))
+(cl-defun emcp-http--start-transport (server &key log-level)
   "Start an HTTP transport for SERVER.
 
 LOG-LEVEL is the HTTP log level."
