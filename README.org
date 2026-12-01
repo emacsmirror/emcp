@@ -243,8 +243,12 @@ The =/screenshot= prompt lets the user share a screenshot of all current
 Emacs frames with the agent, without the agent being able to request
 screenshots at will.
 
+The =/debug= prompt asks the agent to debug what is going wrong in
+Emacs and shares open backtraces, warnings and the latest messages.
+
 Prompts:
 - [[#prompt-screenshot][=/screenshot=]]
+- [[#prompt-debug][=/debug=]]
 
 Resources:
 - [[#resource-info-node][=info://{manual}/{node}=]]
@@ -520,6 +524,17 @@ If the client cancels an asynchronous request by closing the connection, ~send-r
 #+end_src
 
 # begin:prompts
+*** =/debug= [[./emcp-debug.el::65][~emcp-prompt-debug~]]
+:PROPERTIES:
+:CUSTOM_ID: prompt-debug
+:END:
+
+Ask the agent to debug what is currently going wrong in Emacs.
+
+The prompt shares all backtrace buffers, e.g. *Backtrace* from the
+debugger, and the last ‘emcp-debug-buffer-lines’ lines of *Warnings* and
+*Messages*.
+
 *** =/screenshot= [[./emcp-screenshot.el::167][~emcp-prompt-screenshot~]]
 :PROPERTIES:
 :CUSTOM_ID: prompt-screenshot
@@ -913,7 +928,16 @@ Default: ~"org.gnu.Emacs"~
 
 Default: ~emcp-confirm-notify-default~
 
-** [[./emcp.el::100][~emcp-default-profile~]]
+** [[./emcp-debug.el::35][~emcp-debug-buffer-lines~]]
+:PROPERTIES:
+:CUSTOM_ID: custom-emcp-debug-buffer-lines
+:END:
+
+: Number of lines from the end of *Warnings* and *Messages* to include in /debug.
+
+Default: ~50~
+
+** [[./emcp.el::104][~emcp-default-profile~]]
 :PROPERTIES:
 :CUSTOM_ID: custom-emcp-default-profile
 :END:
@@ -1000,7 +1024,7 @@ Default: ~300000~
 
 Default: ~info~
 
-** [[./emcp.el::51][~emcp-profiles~]]
+** [[./emcp.el::52][~emcp-profiles~]]
 :PROPERTIES:
 :CUSTOM_ID: custom-emcp-profiles
 :END:
@@ -1013,9 +1037,9 @@ Default: ~info~
 Default:
 #+begin_src emacs-lisp
 ((inspect :description
-	  "Ask Emacs about itself (docs, definitions, info pages).\n\nLets the agent search through symbols and look up their doc strings and\ndefinitions. The agent can also search and read info pages.\n\nThe =/screenshot= prompt lets the user share a screenshot of all current\nEmacs frames with the agent, without the agent being able to request\nscreenshots at will."
-	  :prompts (emcp-prompt-screenshot) :resources
-	  (emcp-resource-info-node) :tools
+	  "Ask Emacs about itself (docs, definitions, info pages).\n\nLets the agent search through symbols and look up their doc strings and\ndefinitions. The agent can also search and read info pages.\n\nThe =/screenshot= prompt lets the user share a screenshot of all current\nEmacs frames with the agent, without the agent being able to request\nscreenshots at will.\n\nThe =/debug= prompt asks the agent to debug what is going wrong in\nEmacs and shares open backtraces, warnings and the latest messages."
+	  :prompts (emcp-prompt-screenshot emcp-prompt-debug)
+	  :resources (emcp-resource-info-node) :tools
 	  (emcp-tools-search-symbols emcp-tools-describe
 				     emcp-tools-get-source
 				     emcp-tools-find-references

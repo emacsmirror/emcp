@@ -41,6 +41,7 @@
 ;;; Public interface
 
 (require 'emcp-buffers)
+(require 'emcp-debug)
 (require 'emcp-info)
 (require 'emcp-screenshot)
 (require 'emcp-server-manager)
@@ -56,8 +57,11 @@ definitions. The agent can also search and read info pages.
 
 The =/screenshot= prompt lets the user share a screenshot of all current
 Emacs frames with the agent, without the agent being able to request
-screenshots at will."
-                 :prompts (emcp-prompt-screenshot)
+screenshots at will.
+
+The =/debug= prompt asks the agent to debug what is going wrong in
+Emacs and shares open backtraces, warnings and the latest messages."
+                 :prompts (emcp-prompt-screenshot emcp-prompt-debug)
                  :resources (emcp-resource-info-node)
                  :tools (emcp-tools-search-symbols
                          emcp-tools-describe

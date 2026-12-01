@@ -2,6 +2,9 @@
 All notable changes to this project will be documented in this file.
 
 The format is based on [[https://keepachangelog.com/en/1.0.0/][Keep a Changelog]].
+* Unreleased
+** Added
+- A =/debug= prompt that asks the agent to debug what is going wrong in Emacs. It includes all backtraces and the ends of =*Warnings*= and =*Messages*=.
 * 0.3.0 - 2026-11-26
 ** Added
 - Auto-complete uses ~completing-read~ to provide the same completion candidates via MCP as in the minibuffer, e.g. =flex= or fuzzy.
