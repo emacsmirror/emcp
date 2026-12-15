@@ -1,13 +1,6 @@
 EMACS ?= emacs
 
-EL_FILES = emcp-uri.el emcp-core.el emcp-confirm.el emcp-http.el \
-  emcp-buffers.el \
-  emcp-debug.el \
-  emcp-info.el \
-  emcp-screenshot.el \
-  emcp-server-manager.el \
-  emcp-tools.el emcp-tools-eval.el emcp-tools-send-keys.el \
-  emcp.el
+EL_FILES = $(wildcard *.el)
 
 # Dependencies are installed into .deps, independent of the user's packages.  Run
 # `make update-deps` to reinstall their newest versions.
