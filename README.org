@@ -535,7 +535,7 @@ The prompt shares all backtrace buffers, e.g. *Backtrace* from the
 debugger, and the last ‘emcp-debug-buffer-lines’ lines of *Warnings* and
 *Messages*.
 
-*** =/screenshot= [[./emcp-screenshot.el::167][~emcp-prompt-screenshot~]]
+*** =/screenshot= [[./emcp-screenshot.el::164][~emcp-prompt-screenshot~]]
 :PROPERTIES:
 :CUSTOM_ID: prompt-screenshot
 :END:
@@ -724,7 +724,7 @@ variables.
 Parameters:
 - =name= (string) :: Symbol
 
-*** =screenshot= [[./emcp-screenshot.el::144][~emcp-tools-screenshot~]]
+*** =screenshot= [[./emcp-screenshot.el::145][~emcp-tools-screenshot~]]
 :PROPERTIES:
 :CUSTOM_ID: tool-screenshot
 :END:
@@ -1053,6 +1053,26 @@ Default:
 	       "Full control over Emacs.\n\nAdds tools to evaluate arbitrary Emacs Lisp and to send arbitrary key\nsequences.  Both are gated by user confirmation."
 	       :include (inspect develop) :tools
 	       (emcp-tools-eval emcp-tools-send-keys)))
+#+end_src
+
+** [[./emcp-screenshot.el::120][~emcp-screenshot-function~]]
+:PROPERTIES:
+:CUSTOM_ID: custom-emcp-screenshot-function
+:END:
+
+: Function that captures a frame for the screenshot tool and prompt.
+:
+: It is called with a visible, graphical frame and returns the frame’s
+: screenshot as a unibyte string of PNG bytes, or nil if it cannot capture
+: the frame.
+:
+: The default depends on the Emacs build.  If there is no built-in backend
+: for the build, it is nil, which disables screenshots,
+
+Default:
+#+begin_src emacs-lisp
+(cond ((fboundp 'x-export-frames) #'emcp-screenshot-cairo)
+      ((featurep 'ns) #'emcp-screenshot-macos))
 #+end_src
 
 ** [[./emcp-server-manager.el::65][~emcp-server-manager-buffer-name~]]
