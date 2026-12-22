@@ -32,8 +32,8 @@
 
 (require 'cl-lib)
 (require 'info)
+(require 'info-look)
 (require 'seq)
-(require 'url-util)
 
 (require 'emcp-core)
 (require 'emcp-uri)
@@ -63,6 +63,119 @@
                                      (Info-find-file manual)))))
       (error nil))))
 
+(defun emcp-info--node-link (name manual node)
+  "Return a resource link called NAME to NODE in MANUAL."
+  `((type . "resource_link")
+    (uri . ,(emcp-uri--build "info://{manual}/{node}"
+                             `((manual . ,manual) (node . ,node))))
+    (name . ,name)
+    (description . ,(format "(%s)%s" manual node))
+    (mimeType . "text/plain")))
+
+;;; Symbol lookup
+
+(defun emcp-info--symbol-indices (name)
+  "Return the Info indices that may document the Elisp symbol NAME.
+
+The indices are those that `info-lookup-symbol' knows for Emacs Lisp and
+for the package prefix of NAME, as a list of (MANUAL . NODE) pairs."
+  (cl-loop with other-modes = (info-lookup->other-modes 'symbol 'emacs-lisp-mode)
+           for (mode _ _ doc-spec) in (info-lookup->topic-value 'symbol)
+           when (pcase mode
+                  ('emacs-lisp-mode t)
+                  ;; Packages register their manuals as pseudo modes in
+                  ;; other-modes, see e.g. tramp-integration.el
+                  ((pred symbolp) (memq mode other-modes))
+                  ;; Prefixes can contain dashes, e.g. use-package
+                  (`(emacs-lisp-mode . ,prefix)
+                   (string-prefix-p (concat prefix "-") (concat name "-"))))
+           nconc (delq nil (mapcar (lambda (spec) (emcp-info--parse-node (car spec)))
+                                   doc-spec))))
+
+(defun emcp-info--parse-node (reference)
+  "Parse an Info REFERENCE like \"(manual) Node\" into (MANUAL . NODE).
+
+The node defaults to Top.  Return nil if REFERENCE does not name a
+manual."
+  (when (string-match "\\`[ \t\n]*(\\([^)]+\\))\\(\\(?:.\\|\n\\)*\\)\\'" reference)
+    (let ((manual (match-string 1 reference))
+          (node (string-trim (match-string 2 reference))))
+      (cons manual (if (string-empty-p node) "Top" node)))))
+
+;; Few packages register their manual with info-look, so guess it from the symbol.  A
+;; wrong guess is harmless, because the index has to contain the exact symbol.
+(defun emcp-info--package-indices (name)
+  "Return the indices of installed manuals named after a prefix of NAME.
+
+For example, search the magit manual for `magit-stage'.  Skip indices of
+keys and concepts.  The return value is a list of (MANUAL . NODE) pairs."
+  (cl-loop with parts = (split-string name "-")
+           for n from (length parts) downto 1
+           for manual = (string-join (seq-take parts n) "-")
+           unless (string-empty-p manual)
+           nconc (condition-case nil
+                     (when-let* ((file (Info-find-file manual t)))
+                       (cl-loop for node in (Info-index-nodes file)
+                                when (string-match-p
+                                      (rx (or (seq bos "Index" eos)
+                                              "Function" "Command" "Variable" "Option"))
+                                      node)
+                                collect (cons manual node)))
+                   (error nil))))
+
+(defun emcp-info--declared-nodes (symbol)
+  "Return the Info nodes that the author of SYMBOL links to.
+
+These are the :link of customization options, faces and groups, as a list
+of (MANUAL . NODE) pairs."
+  (cl-loop for link in (get symbol 'custom-links)
+           ;; Links are widgets, e.g. (info-link :tag "Tag" "(manual)Node")
+           for reference = (car-safe (last (cdr-safe link)))
+           when (and (memq (car-safe link) '(info-link custom-manual))
+                     (stringp reference)
+                     (emcp-info--parse-node reference))
+           collect it))
+
+(defun emcp-info--symbol-links (name)
+  "Return resource links to the Info nodes that document the Elisp symbol NAME.
+
+Nodes that the author of the symbol links to come before those from the
+indices of manuals.  Skip nodes and indices that cannot be read."
+  ;; `info-lookup->completions' only knows if a symbol is in an index but not
+  ;; the node, and also matches concepts, e.g. "default argument string" for
+  ;; `default'.  Texinfo numbers repeated entries as in "autoload <1>".
+  (let ((re (format "^\\* +%s\\(?: <[0-9]+>\\)?:[ \t]+\\([^\n]+\\)\\."
+                    (regexp-quote name)))
+        (case-fold-search nil)
+        (inhibit-message t)
+        (Info-history-list Info-history-list)
+        (Info-fontify-maximum-menu-size nil)
+        links)
+    (with-temp-buffer
+      (Info-mode)
+      (when-let* ((symbol (intern-soft name)))
+        (pcase-dolist (`(,manual . ,node) (emcp-info--declared-nodes symbol))
+          (condition-case nil
+              (progn
+                (Info-find-node manual node)
+                ;; NODE can be an anchor or differ in case
+                (push (emcp-info--node-link
+                       name manual (substring-no-properties Info-current-node))
+                      links))
+            (error nil))))
+      (pcase-dolist (`(,manual . ,index)
+                     (seq-uniq (append (emcp-info--symbol-indices name)
+                                       (emcp-info--package-indices name))))
+        (condition-case nil
+            (progn
+              (Info-find-node manual index)
+              (goto-char (point-min))
+              (while (re-search-forward re nil t)
+                (push (emcp-info--node-link name manual
+                                            (match-string-no-properties 1))
+                      links)))
+          (error nil))))
+    (seq-uniq (nreverse links))))
 
 ;;; Search tool
 
@@ -126,13 +239,8 @@ of manuals searched so far and the name of the manual."
                        (mapcar
                         (lambda (m)
                           (pcase-let ((`(,man ,entry ,node) m))
-                            `((type . "resource_link")
-                              (uri . ,(format "info://%s/%s"
-                                              (url-hexify-string man)
-                                              (url-hexify-string node)))
-                              (name . ,(substring-no-properties entry))
-                              (description . ,(format "(%s)%s" man node))
-                              (mimeType . "text/plain"))))
+                            (emcp-info--node-link
+                             (substring-no-properties entry) man node)))
                         matches))))
       `((content . [((type . "text")
                      (text . "No matching entries found."))])))))

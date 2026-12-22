@@ -24,6 +24,7 @@
 
 ;;; Code:
 
+(require 'cl-lib)
 (require 'emcp-info)
 (require 'emcp-test-helpers)
 (require 'ert)
@@ -83,6 +84,53 @@
   ;; *note Label: (manual)Node.
   (should (equal (emcp-info--replace-xrefs "*note see this: (emacs)Buffers." "elisp")
                  "see this (info://emacs/Buffers)")))
+
+;;; Symbol lookup
+
+(defun emcp-tests--symbol-uris (name)
+  "Return the URIs of the links for the symbol NAME."
+  (mapcar (lambda (link) (alist-get 'uri link)) (emcp-info--symbol-links name)))
+
+(ert-deftest emcp-tests-info-symbol-links-finds-registered-manual ()
+  "Manuals that packages register with info-look through other-modes are searched."
+  (let ((info-lookup-alist (copy-tree info-lookup-alist))
+        (info-lookup-cache nil))
+    ;; `erts-mode' is only in the ert manual, but lacks the ert- prefix
+    (should-not (emcp-tests--symbol-uris "erts-mode"))
+    (info-lookup-add-help :mode 'emcp-tests-lookup-mode :topic 'symbol
+                          :regexp ".+" :doc-spec '(("(ert)Index")))
+    (push 'emcp-tests-lookup-mode
+          (nth 5 (info-lookup->mode-value 'symbol 'emacs-lisp-mode)))
+    (should (cl-every (lambda (uri) (string-prefix-p "info://ert/" uri))
+                      (emcp-tests--symbol-uris "erts-mode")))
+    (should (emcp-tests--symbol-uris "erts-mode"))))
+
+(ert-deftest emcp-tests-info-symbol-links-guesses-unregistered-manual ()
+  "Manuals unknown to info-look are found by the prefix of the symbol."
+  (let ((info-lookup-alist
+         `((symbol ,(assq 'emacs-lisp-mode (alist-get 'symbol info-lookup-alist))))))
+    (should (equal (emcp-tests--symbol-uris "ert-deftest")
+                   '("info://ert/How%20to%20Write%20Tests")))
+    ;; Prefixes can contain dashes
+    (should (member "info://use-package/Install%20package"
+                    (emcp-tests--symbol-uris "use-package-always-ensure")))))
+
+(ert-deftest emcp-tests-info-symbol-links-custom ()
+  "The Info links of customization options are returned if they exist."
+  (let ((symbol 'emcp-tests--linked-option))
+    (unwind-protect
+        (progn
+          (put symbol 'custom-links
+               '((info-link :tag "Manual" "(elisp) Buffer List")
+                 (custom-manual "(emacs)")
+                 (url-link "https://example.com")
+                 (info-link "(elisp)No Such Node")
+                 (info-link "(no-such-manual)Top")))
+          (should (equal (emcp-tests--symbol-uris (symbol-name symbol))
+                         '("info://elisp/Buffer%20List" "info://emacs/Top"))))
+      (put symbol 'custom-links nil))))
+
+;;; Search tool
 
 (ert-deftest emcp-tests-search-manuals ()
   (emcp-test-with-tool-response response 'emcp-tools-search-manuals

@@ -5,6 +5,7 @@ The format is based on [[https://keepachangelog.com/en/1.0.0/][Keep a Changelog]
 * Unreleased
 ** Added
 - A =/debug= prompt that asks the agent to debug what is going wrong in Emacs. It includes all backtraces and the ends of =*Warnings*= and =*Messages*=.
+- =describe= also returns links to the Info nodes that document the symbol, based on the ~info-link~ and ~custom-manual~ links of customization options, the manual indices known to ~info-lookup-symbol~ and the manual named after the symbol's prefix, e.g. =magit= for ~magit-stage~.
 ** Fixed
 - On macOS, Emacs now also takes screenshots of itself in full-screen mode.
 * 0.3.0 - 2026-11-26

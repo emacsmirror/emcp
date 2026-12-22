@@ -27,6 +27,7 @@
 (require 'emcp-test-helpers)
 (require 'emcp-tools)
 (require 'ert)
+(require 'seq)
 
 (ert-deftest emcp-tests-search-symbols-any ()
   (emcp-test-with-tool-response response 'emcp-tools-search-symbols
@@ -157,6 +158,33 @@ seconds to milliseconds while still exercising the same code paths."
                                 '((symbol . "emcp--this-does-not-exist-at-all"))
     (let ((text (alist-get 'text (aref (alist-get 'content (alist-get 'result response)) 0))))
       (should (string-match-p "No documentation found" text)))))
+
+;; `autoload' has the entries "autoload" and "autoload <1>", but also the
+;; unrelated "autoload by prefix"
+(ert-deftest emcp-tests-describe-info-links ()
+  (emcp-test-with-tool-response response 'emcp-tools-describe
+                                '((symbol . "autoload"))
+    (let* ((content (alist-get 'content (alist-get 'result response)))
+           (links (seq-rest content))
+           (uris (mapcar (lambda (link) (alist-get 'uri link)) links)))
+      (should (equal (alist-get 'type (aref content 0)) "text"))
+      (should (seq-every-p (lambda (link)
+                             (equal (alist-get 'type link) "resource_link"))
+                           links))
+      (should (member "info://elisp/Autoload" uris))
+      (should-not (member "info://elisp/Autoload%20by%20Prefix" uris))
+      (should (equal uris (seq-uniq uris))))))
+
+(ert-deftest emcp-tests-describe-info-links-package-manual ()
+  "Symbols are also looked up in the manuals that info-look has for their prefix."
+  (pcase-dolist (`(,symbol . ,prefix) '(("ert-deftest" . "info://ert/")
+                                        ("use-package-report" . "info://use-package/")))
+    (ert-info (symbol)
+      (emcp-test-with-tool-response response 'emcp-tools-describe
+                                    `((symbol . ,symbol))
+        (should (seq-some (lambda (item)
+                            (string-prefix-p prefix (alist-get 'uri item "")))
+                          (alist-get 'content (alist-get 'result response))))))))
 
 ;;; Variables
 

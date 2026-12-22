@@ -31,6 +31,7 @@
 (require 'lisp-mnt)
 
 (require 'emcp-core)
+(require 'emcp-info)
 
 (emcp-deftool emcp-tools-search-symbols
     ((pattern "Regular expression to search for")
@@ -330,9 +331,9 @@ marker is appended."
   "Describe an Emacs symbol."
   :name "describe"
   :title "Describe Symbol"
-  :summary "Docstring of a function, variable, face or feature"
+  :summary "Docstring and manual links of a function, variable, face or feature"
   :annotations (:read-only t :open-world nil)
-  :description "Return the documentation of a function, variable, face or feature."
+  :description "Return the documentation of a function, variable, face or feature and relevant Info pages."
   (let ((types (pcase kind
                  ("any" '(function variable face feature))
                  ((or "function" "command" "macro") '(function))
@@ -354,13 +355,14 @@ marker is appended."
           `((content . [((type . "text")
                          (text . ,(format "Unknown kind %s" kind)))])
             (isError . t))
-        (if-let* ((sym (intern-soft symbol))
-                  (results (delq nil (mapcar (lambda (type) (format-doc sym type)) types))))
-            `((content . [((type . "text")
-                           (text . ,(mapconcat #'identity results "\n\n")))]))
-          `((content . [((type . "text")
-                         (text . ,(format "No documentation found for %s."
-                                          symbol)))])))))))
+        (let* ((sym (intern-soft symbol))
+               (docs (and sym (delq nil (mapcar (lambda (type) (format-doc sym type))
+                                                types))))
+               (text (if docs
+                         (string-join docs "\n\n")
+                       (format "No documentation found for %s." symbol))))
+          `((content . [((type . "text") (text . ,text))
+                        ,@(emcp-info--symbol-links symbol)])))))))
 
 ;;; Variables
 

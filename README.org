@@ -599,7 +599,7 @@ Share screenshots of all visible Emacs frames.
 Read the text of a buffer.
 - MIME type :: =text/plain=
 
-*** =info://{manual}/{node}= [[./emcp-info.el::281][~emcp-resource-info-node~]]
+*** =info://{manual}/{node}= [[./emcp-info.el::389][~emcp-resource-info-node~]]
 :PROPERTIES:
 :CUSTOM_ID: resource-info-node
 :END:
@@ -661,7 +661,7 @@ Read a node from an Emacs Info manual.
 #+end_src
 
 # begin:tools
-*** =describe= [[./emcp-tools.el::326][~emcp-tools-describe~]]
+*** =describe= [[./emcp-tools.el::327][~emcp-tools-describe~]]
 :PROPERTIES:
 :CUSTOM_ID: tool-describe
 :END:
@@ -688,7 +688,7 @@ Parameters:
 - =max_chars= (integer, optional) :: Truncate the result after this many characters, 0 or less for no limit.  Defaults to 10000.
 - =async= (boolean, optional) :: If true, the code returns by calling (respond VALUE) asynchronously.
 
-*** =find-references= [[./emcp-tools.el::277][~emcp-tools-find-references~]]
+*** =find-references= [[./emcp-tools.el::278][~emcp-tools-find-references~]]
 :PROPERTIES:
 :CUSTOM_ID: tool-find-references
 :END:
@@ -699,7 +699,7 @@ Parameters:
 - =symbol= (string) :: Name of the symbol to look up.
 - =kind= (string, optional) :: Restrict to a kind of reference ("any", "function", "command", "macro", "variable", "custom", "face", "feature" or "widget").
 
-*** =get-source= [[./emcp-tools.el::156][~emcp-tools-get-source~]]
+*** =get-source= [[./emcp-tools.el::157][~emcp-tools-get-source~]]
 :PROPERTIES:
 :CUSTOM_ID: tool-get-source
 :END:
@@ -710,7 +710,7 @@ Parameters:
 - =symbol= (string) :: Name of the symbol to look up.
 - =kind= (string, optional) :: Restrict to a kind of definition ("any", "function", "command", "macro", "variable", "custom", "face", "feature" or "widget").
 
-*** =get-variable= [[./emcp-tools.el::367][~emcp-tools-get-variable~]]
+*** =get-variable= [[./emcp-tools.el::369][~emcp-tools-get-variable~]]
 :PROPERTIES:
 :CUSTOM_ID: tool-get-variable
 :END:
@@ -731,7 +731,7 @@ Parameters:
 
 View screenshots of all visible Emacs frames.
 
-*** =search-manuals= [[./emcp-info.el::102][~emcp-tools-search-manuals~]]
+*** =search-manuals= [[./emcp-info.el::215][~emcp-tools-search-manuals~]]
 :PROPERTIES:
 :CUSTOM_ID: tool-search-manuals
 :END:
@@ -742,7 +742,7 @@ Parameters:
 - =pattern= (string) :: Regular expression to search for in Info indices
 - =manual= (string, optional) :: Restrict search to this manual name, e.g. "elisp" or "emacs"
 
-*** =search-symbols= [[./emcp-tools.el::35][~emcp-tools-search-symbols~]]
+*** =search-symbols= [[./emcp-tools.el::36][~emcp-tools-search-symbols~]]
 :PROPERTIES:
 :CUSTOM_ID: tool-search-symbols
 :END:
@@ -769,7 +769,7 @@ one.
 Parameters:
 - =keys= (string) :: Key sequence in `kbd' notation, e.g. =C-x C-f=, =M-x list-buffers RET=, or =h e l l o= for literal characters.
 
-*** =set-variable= [[./emcp-tools.el::386][~emcp-tools-set-variable~]]
+*** =set-variable= [[./emcp-tools.el::388][~emcp-tools-set-variable~]]
 :PROPERTIES:
 :CUSTOM_ID: tool-set-variable
 :END:
@@ -1097,7 +1097,7 @@ Default: ~"*EMCP servers*"~
 
 Default: ~ask~
 
-** [[./emcp-tools.el::267][~emcp-tools-find-references-max-lines~]]
+** [[./emcp-tools.el::268][~emcp-tools-find-references-max-lines~]]
 :PROPERTIES:
 :CUSTOM_ID: custom-emcp-tools-find-references-max-lines
 :END:
