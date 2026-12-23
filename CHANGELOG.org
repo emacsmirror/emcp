@@ -6,6 +6,10 @@ The format is based on [[https://keepachangelog.com/en/1.0.0/][Keep a Changelog]
 ** Added
 - A =/debug= prompt that asks the agent to debug what is going wrong in Emacs. It includes all backtraces and the ends of =*Warnings*= and =*Messages*=.
 - =describe= also returns links to the Info nodes that document the symbol, based on the ~info-link~ and ~custom-manual~ links of customization options, the manual indices known to ~info-lookup-symbol~ and the manual named after the symbol's prefix, e.g. =magit= for ~magit-stage~.
+- ~emcp-http-allowed-hosts~ lists additional DNS names under which clients may connect, e.g. =myhost.lan=.
+** Changed
+- EMCP requires http-server 0.3.0.
+- Requests to a DNS name other than ~emcp-http-host~ or =localhost= are rejected with =421 Misdirected Request= to prevent DNS rebinding. If clients connect to EMCP under another name, add it to ~emcp-http-allowed-hosts~.
 ** Fixed
 - On macOS, Emacs now also takes screenshots of itself in full-screen mode.
 * 0.3.0 - 2026-11-26

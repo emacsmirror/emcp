@@ -58,6 +58,13 @@ with keyword arguments for `emcp-test-http-request'."
     :path "/not-mcp"
     (should (= (plist-get response :status) 404))))
 
+(ert-deftest emcp-tests-http-percent-encoded-path ()
+  "`emcp-http-path' is unencoded, while clients percent-encode the path."
+  (let ((emcp-http-path "/my mcp/grüße"))
+    (emcp-tests-with-http-response response (emcp-test-make-request "tools/list")
+      :path "/my%20mcp/gr%C3%BC%C3%9Fe"
+      (should (= (plist-get response :status) 200)))))
+
 (ert-deftest emcp-tests-http-origin-forbidden ()
   "Requests with any Origin are forbidden, even one of the server itself."
   (emcp-test-with-http-server server (emcp--server-build)
@@ -238,21 +245,13 @@ with keyword arguments for `emcp-test-http-request'."
   (error "Tool failed"))
 
 (ert-deftest emcp-tests-http-failing-tool ()
-  "An error in a tool is answered with a JSON-RPC internal error.
-
-The error itself propagates out of the process filter of the server."
+  "An error in a tool is answered with a JSON-RPC internal error."
   (emcp-test-with-http-server server
       (emcp--server-build :tools '(emcp-tests--http-failing-tool))
     (emcp-test-with-http-connection conn server
-      (emcp-test-http-send-request
-       conn 'POST (emcp-test-make-request "tools/call" '((name . "failing"))))
-      ;; Without `debug-on-error', Emacs catches errors in process
-      ;; filters, which ends a batch session
-      (let ((err (should-error (let ((debug-on-error t))
-                                 (with-timeout (1)
-                                   (while t (accept-process-output nil 0.01)))))))
-        (should (equal (cadr err) "Tool failed")))
-      (let* ((response (emcp-test-http-read-response conn))
+      (let* ((response (emcp-test-http-request
+                        conn 'POST (emcp-test-make-request "tools/call"
+                                                           '((name . "failing")))))
              (json (emcp-tests--parse-http-response-body response)))
         (should (= (plist-get response :status) 200))
         (should (= (alist-get 'code (alist-get 'error json))

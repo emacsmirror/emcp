@@ -946,6 +946,19 @@ Default: ~50~
 
 Default: ~nil~
 
+** [[./emcp-http.el::40][~emcp-http-allowed-hosts~]]
+:PROPERTIES:
+:CUSTOM_ID: custom-emcp-http-allowed-hosts
+:END:
+
+: Additional DNS names under which clients may connect.
+:
+: ‘emcp-http-host’, IP addresses and localhost are always allowed.
+: Requests to names not listed here are rejected to prevent DNS rebinding
+: attacks.  t allows any name.
+
+Default: ~nil~
+
 ** [[./emcp-http.el::32][~emcp-http-host~]]
 :PROPERTIES:
 :CUSTOM_ID: custom-emcp-http-host
@@ -958,7 +971,7 @@ Default: ~nil~
 
 Default: ~"127.0.0.1"~
 
-** [[./emcp-http.el::52][~emcp-http-keep-alive-interval~]]
+** [[./emcp-http.el::61][~emcp-http-keep-alive-interval~]]
 :PROPERTIES:
 :CUSTOM_ID: custom-emcp-http-keep-alive-interval
 :END:
@@ -969,7 +982,7 @@ Default: ~"127.0.0.1"~
 
 Default: ~5~
 
-** [[./emcp-http.el::47][~emcp-http-path~]]
+** [[./emcp-http.el::56][~emcp-http-path~]]
 :PROPERTIES:
 :CUSTOM_ID: custom-emcp-http-path
 :END:
@@ -978,7 +991,7 @@ Default: ~5~
 
 Default: ~"/mcp"~
 
-** [[./emcp-http.el::40][~emcp-http-port~]]
+** [[./emcp-http.el::49][~emcp-http-port~]]
 :PROPERTIES:
 :CUSTOM_ID: custom-emcp-http-port
 :END:

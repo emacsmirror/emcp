@@ -37,6 +37,15 @@ can control Emacs."
   :group 'emcp
   :type 'string)
 
+(defcustom emcp-http-allowed-hosts nil
+  "Additional DNS names under which clients may connect.
+
+`emcp-http-host', IP addresses and localhost are always allowed.
+Requests to names not listed here are rejected to prevent DNS rebinding
+attacks.  t allows any name."
+  :group 'emcp
+  :type '(choice (repeat string) (const :tag "Any" t)))
+
 (defcustom emcp-http-port t
   "Port for the server to listen on for HTTP connections.
 
@@ -69,10 +78,15 @@ LOG-LEVEL is the HTTP log level."
                     :name (concat (emcp--server-name server) ":http")
                     :host emcp-http-host
                     :port emcp-http-port
-                    :on-request (lambda (request send-response)
-                                  (funcall #'emcp--http-on-request server request send-response))
+                    :allowed-hosts emcp-http-allowed-hosts
+                    :on-request (http-server-request-handler
+                                 (apply-partially #'emcp--http-on-request server)
+                                 :async t)
                     :log-level log-level
-                    :extra-headers '(MCP-Protocol-Version Mcp-Method Mcp-Name))))
+                    :extra-headers '( MCP-Protocol-Version
+                                      Mcp-Method
+                                      Mcp-Name
+                                      X-Accel-Buffering))))
     (setf (emcp--server-transport server) transport)
     (process-put transport :emcp-path emcp-http-path)
     (emcp--log server nil (info "HTTP transport started"))
@@ -86,7 +100,7 @@ LOG-LEVEL is the HTTP log level."
 
 (defun emcp-http--port (server)
   "Return the port that the HTTP transport of SERVER listens on."
-  (process-contact (emcp--server-transport server) :service))
+  (http-server-port (emcp--server-transport server)))
 
 (defun emcp-http--stop-transport (server)
   "Shut down the HTTP transport of SERVER."
@@ -122,7 +136,7 @@ fails."
                   (when send-chunk
                     (condition-case err
                         (progn
-                          (funcall send-chunk chunk :keep-open (not final))
+                          (funcall send-chunk chunk :last final)
                           (when final (close)))
                       ;; Besides `http-server-client-disconnected', a
                       ;; client that closes with unread data causes a
@@ -408,7 +422,9 @@ mismatch."
      (origin
       (forbidden-origin origin))
      ;; Block all requests to unexpected paths
-     ((not (equal path (process-get (emcp--server-transport server) :emcp-path)))
+     ((not (equal (http-server-decode-path path)
+                  (cdr (split-string (process-get (emcp--server-transport server) :emcp-path)
+                                     "/"))))
       (invalid-path path))
      ;; The 2026-07-28 MCP spec only allows POST requests
      ((not (eq method 'POST))
