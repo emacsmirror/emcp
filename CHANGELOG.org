@@ -2,7 +2,7 @@
 All notable changes to this project will be documented in this file.
 
 The format is based on [[https://keepachangelog.com/en/1.0.0/][Keep a Changelog]].
-* Unreleased
+* 0.4.0 - 2026-12-24
 ** Added
 - A =/debug= prompt that asks the agent to debug what is going wrong in Emacs. It includes all backtraces and the ends of =*Warnings*= and =*Messages*=.
 - =describe= also returns links to the Info nodes that document the symbol, based on the ~info-link~ and ~custom-manual~ links of customization options, the manual indices known to ~info-lookup-symbol~ and the manual named after the symbol's prefix, e.g. =magit= for ~magit-stage~.
