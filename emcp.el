@@ -4,7 +4,7 @@
 ;; URL: https://codeberg.org/martenlienen/emcp
 ;; Keywords: maint
 ;; Package-Version: 0.4.0
-;; Package-Requires: ((emacs "30.1") (http-server "0.3.0") (elisp-refs "1.6") (magit-section "4.0.0"))
+;; Package-Requires: ((emacs "30.1") (http-server "0.3.0") (elisp-refs "1.6") (magit-section "4.0.0") (cond-star "1.0"))
 
 ;;; License
 

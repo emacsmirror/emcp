@@ -25,6 +25,7 @@
 
 ;;; Code:
 
+(require 'cond-star)
 (require 'http-server)
 
 (require 'emcp-core)
